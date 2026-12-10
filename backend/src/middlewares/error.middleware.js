@@ -1,11 +1,28 @@
-//backend/src/middlewares/error.middleware.js
+// backend/src/middlewares/error.middleware.js
 export const errorMiddleware = (err, req, res, next) => {
-  console.error(err);
+  if (res.headersSent) {
+    return next(err);
+  }
 
-  const status = err.status || 500;
-  const message = err.message || "Error interno del servidor";
+  const codigo = Number(err.status || err.statusCode);
+
+  const status =
+    Number.isInteger(codigo) &&
+    codigo >= 400 &&
+    codigo <= 599
+      ? codigo
+      : 500;
+
+  console.error({
+    evento: "ERROR_HTTP",
+    estado: status,
+    codigo: err.code || "SIN_CODIGO",
+  });
 
   res.status(status).json({
-    error: message,
+    error:
+      status >= 500
+        ? "Error interno del servidor"
+        : "No se pudo procesar la solicitud",
   });
 };
