@@ -14,3 +14,8 @@ Thumbs.db
 
 backend/.env
 frontend/.env.local
+
+# Variables de entorno y credenciales
+.env
+.env.*
+!.env.example
