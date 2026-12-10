@@ -1,4 +1,4 @@
-﻿//frontend/app/dashboard/page.tsx
+﻿// frontend/app/ministerio-infantil/ecv/dashboard/page.tsx
 
 "use client";
 
@@ -51,7 +51,7 @@ const modulos = [
     icono: Wallet,
     ruta: `${base}/finanzas`,
     color: "bg-teal-100 text-teal-600",
-    activo: false,
+    activo: true,
   },
   {
     titulo: "Clases",
@@ -85,8 +85,11 @@ export default function DashboardPage() {
     ? modulos
     : usuario.rol === "docente"
       ? modulos.filter((modulo) =>
-          ["Estudiantes", "Asistencia", "Mi perfil y calendario"]
-            .includes(modulo.titulo)
+          [
+            "Estudiantes",
+            "Asistencia",
+            "Mi perfil y calendario",
+          ].includes(modulo.titulo)
         )
       : [];
 
@@ -97,6 +100,7 @@ export default function DashboardPage() {
         <div className="max-w-7xl mx-auto px-5 py-4 flex items-center justify-between gap-3">
 
           <div className="flex items-center gap-3">
+
             <img
               src="/logo-mm.jpg"
               alt="Ministerio Infantil"
@@ -107,10 +111,12 @@ export default function DashboardPage() {
               <h1 className="font-bold text-sm sm:text-lg">
                 Ministerio Infantil
               </h1>
+
               <p className="text-xs text-blue-200">
                 ECV 2027
               </p>
             </div>
+
           </div>
 
           <button
@@ -119,6 +125,7 @@ export default function DashboardPage() {
             aria-label="Cerrar sesión"
           >
             <LogOut size={18} />
+
             <span className="hidden sm:inline text-sm">
               Cerrar sesión
             </span>
@@ -138,6 +145,7 @@ export default function DashboardPage() {
             </div>
 
             <div>
+
               <p className="text-sm text-slate-600">
                 Bienvenido de nuevo
               </p>
@@ -149,6 +157,7 @@ export default function DashboardPage() {
               <p className="text-xs sm:text-sm text-blue-700 mt-1">
                 Escuela Cristiana de Vacaciones 2027
               </p>
+
             </div>
 
           </div>
@@ -158,12 +167,15 @@ export default function DashboardPage() {
         <section>
 
           <div className="mb-5">
+
             <h2 className="text-xl font-bold">
               Gestión del sistema
             </h2>
+
             <p className="text-sm text-slate-500 mt-1">
               Seleccioná un módulo para continuar.
             </p>
+
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -173,7 +185,10 @@ export default function DashboardPage() {
 
               const contenido = (
                 <>
-                  <div className={`w-12 h-12 rounded-xl flex items-center justify-center mb-4 ${modulo.color}`}>
+
+                  <div
+                    className={`w-12 h-12 rounded-xl flex items-center justify-center mb-4 ${modulo.color}`}
+                  >
                     <Icono size={25} strokeWidth={1.8} />
                   </div>
 
@@ -186,14 +201,24 @@ export default function DashboardPage() {
                   </p>
 
                   <div className="mt-auto pt-6 flex justify-between items-center">
-                    <span className={`text-sm font-semibold ${modulo.activo ? "text-blue-700" : "text-slate-400"}`}>
+
+                    <span
+                      className={`text-sm font-semibold ${
+                        modulo.activo
+                          ? "text-blue-700"
+                          : "text-slate-400"
+                      }`}
+                    >
                       {modulo.activo
                         ? "Abrir módulo"
                         : "Próximamente"}
                     </span>
 
                     {modulo.activo && (
-                      <ArrowRight size={18} className="text-blue-700" />
+                      <ArrowRight
+                        size={18}
+                        className="text-blue-700"
+                      />
                     )}
                   </div>
                 </>
