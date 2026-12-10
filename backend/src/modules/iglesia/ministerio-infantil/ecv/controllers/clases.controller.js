@@ -1,5 +1,4 @@
-﻿
-// backend/src/modules/iglesia/ministerio-infantil/ecv/controllers/clases.controller.js
+﻿// backend/src/modules/iglesia/ministerio-infantil/ecv/controllers/clases.controller.js
 
 import pool from "../../../../../config/db.js";
 
@@ -238,6 +237,33 @@ export async function editarClase(req, res) {
     const datos = validarDatos(req.body);
 
     const clase = await transaccion(async (client) => {
+      const actual = await client.query(`
+        SELECT id
+        FROM clases
+        WHERE id = $1
+          AND eliminado = FALSE
+        FOR UPDATE
+      `, [id]);
+
+      if (!actual.rowCount) {
+        throw errorPeticion("Clase no encontrada", 404);
+      }
+
+      const ocupacion = await client.query(`
+        SELECT COUNT(*)::integer AS cantidad
+        FROM alumnos
+        WHERE clase_id = $1
+      `, [id]);
+
+      const cantidad = ocupacion.rows[0].cantidad;
+
+      if (datos.capacidad < cantidad) {
+        throw errorPeticion(
+          `La capacidad no puede ser inferior a los ${cantidad} estudiantes asignados`,
+          409
+        );
+      }
+
       const result = await client.query(`
         UPDATE clases
         SET nombre = $1,
@@ -246,10 +272,6 @@ export async function editarClase(req, res) {
           AND eliminado = FALSE
         RETURNING *
       `, [datos.nombre, datos.capacidad, id]);
-
-      if (!result.rowCount) {
-        throw errorPeticion("Clase no encontrada", 404);
-      }
 
       if (req.body.profesor_ids !== undefined) {
         await sincronizarProfesores(
