@@ -12,6 +12,7 @@ import authRoutes from "./modules/auth/routes/auth.routes.js";
 
 // Modulos ECV
 import alumnosRoutes from "./modules/iglesia/ministerio-infantil/ecv/routes/alumnos.routes.js";
+import edicionesRoutes from "./modules/iglesia/ministerio-infantil/ecv/routes/ediciones.routes.js";
 import clasesRoutes from "./modules/iglesia/ministerio-infantil/ecv/routes/clases.routes.js";
 import usuarioRoutes from "./modules/iglesia/ministerio-infantil/ecv/routes/usuario.routes.js";
 import asistenciasAdminRoutes from "./modules/iglesia/ministerio-infantil/ecv/routes/asistenciasAdmin.routes.js";
@@ -60,7 +61,7 @@ app.use(`${ecv}/alumnos`, alumnosRoutes);
 app.use(`${ecv}/clases`, clasesRoutes);
 app.use(`${ecv}/usuarios`, usuarioRoutes);
 app.use(`${ecv}/admin/asistencias`, asistenciasAdminRoutes);
-
+app.use(`${ecv}/ediciones`, edicionesRoutes);
 // Comprobar conexion
 app.get("/", async (req, res) => {
   try {
