@@ -20,7 +20,9 @@ function responderError(res, error, mensaje) {
     });
   }
 
-  console.error(error);
+  console.error("ERROR_GESTION_USUARIOS", {
+  codigo: error?.code || "ERROR_INTERNO",
+  });
   return res.status(500).json({ error: mensaje });
 }
 
