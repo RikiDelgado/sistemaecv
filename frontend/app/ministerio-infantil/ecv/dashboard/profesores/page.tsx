@@ -1,4 +1,4 @@
-﻿//frontend/app/dashboard/profesores/page.tsx
+﻿//frontend/app/ministerio-infantil/ecv/dashboard/profesores/page.tsx
 
 "use client";
 
@@ -26,8 +26,15 @@ import {
   LoaderCircle,
 } from "lucide-react";
 
-const API = "/ministerio-infantil/ecv/usuarios";
-const DASHBOARD = "/ministerio-infantil/ecv/dashboard";
+const BASE = "/ministerio-infantil/ecv";
+const API = `${BASE}/usuarios`;
+const DASHBOARD = `${BASE}/dashboard`;
+
+interface Clase {
+  id: number;
+  nombre: string;
+  activo?: boolean;
+}
 
 interface Profesor {
   id: number;
@@ -36,28 +43,44 @@ interface Profesor {
   email: string;
   telefono: string | null;
   activo: boolean;
-  clase_id: number | null;
-  clase_nombre: string | null;
+  clases: Clase[];
   ultimo_acceso: string | null;
 }
 
-const formularioInicial = {
+interface Formulario {
+  nombre: string;
+  apellido: string;
+  email: string;
+  telefono: string;
+  password: string;
+  clase_ids: number[];
+}
+
+const formularioInicial: Formulario = {
   nombre: "",
   apellido: "",
   email: "",
   telefono: "",
   password: "",
+  clase_ids: [],
 };
+
+const inputClass =
+  "w-full border border-slate-300 rounded-xl px-3 py-3 outline-none focus:ring-2 focus:ring-blue-500";
 
 export default function ProfesoresPage() {
   const usuario = useAuth();
 
   const [profesores, setProfesores] = useState<Profesor[]>([]);
+  const [clases, setClases] = useState<Clase[]>([]);
   const [busqueda, setBusqueda] = useState("");
   const [filtro, setFiltro] = useState("todos");
+  const [filtroClase, setFiltroClase] = useState("todas");
   const [cargando, setCargando] = useState(true);
+  const [cargandoClases, setCargandoClases] = useState(true);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState("");
+  const [errorClases, setErrorClases] = useState("");
 
   const [modal, setModal] = useState<
     "crear" | "editar" | "password" | null
@@ -67,7 +90,7 @@ export default function ProfesoresPage() {
     useState<Profesor | null>(null);
 
   const [formulario, setFormulario] =
-    useState(formularioInicial);
+    useState<Formulario>(formularioInicial);
 
   const autorizado =
     usuario?.rol === "admin" ||
@@ -96,16 +119,37 @@ export default function ProfesoresPage() {
     }
   }, []);
 
+  const cargarClases = useCallback(async () => {
+    setCargandoClases(true);
+    setErrorClases("");
+
+    try {
+      const data = await apiFetch(`${BASE}/clases`);
+
+      if (!Array.isArray(data)) {
+        throw new Error("Respuesta inesperada del servidor");
+      }
+
+      setClases(data);
+    } catch {
+      setErrorClases("No se pudieron cargar las clases");
+    } finally {
+      setCargandoClases(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (autorizado) {
       cargarProfesores();
+      cargarClases();
     }
-  }, [autorizado, cargarProfesores]);
+  }, [autorizado, cargarProfesores, cargarClases]);
 
   function abrirCrear() {
     setSeleccionado(null);
-    setFormulario({ ...formularioInicial });
+    setFormulario({ ...formularioInicial, clase_ids: [] });
     setModal("crear");
+    cargarClases();
   }
 
   function abrirEditar(profesor: Profesor) {
@@ -117,9 +161,11 @@ export default function ProfesoresPage() {
       email: profesor.email,
       telefono: profesor.telefono || "",
       password: "",
+      clase_ids: (profesor.clases || []).map((c) => c.id),
     });
 
     setModal("editar");
+    cargarClases();
   }
 
   function abrirPassword(profesor: Profesor) {
@@ -136,6 +182,15 @@ export default function ProfesoresPage() {
     setFormulario({ ...formularioInicial });
   }
 
+  function seleccionarClase(id: number) {
+    setFormulario((prev) => ({
+      ...prev,
+      clase_ids: prev.clase_ids.includes(id)
+        ? prev.clase_ids.filter((claseId) => claseId !== id)
+        : [...prev.clase_ids, id],
+    }));
+  }
+
   async function guardar(e: React.FormEvent) {
     e.preventDefault();
 
@@ -149,6 +204,14 @@ export default function ProfesoresPage() {
       )
     ) {
       toast.error("Usá una contraseña válida de al menos 8 caracteres");
+      return;
+    }
+
+    if (
+      modal !== "password" &&
+      (cargandoClases || errorClases)
+    ) {
+      toast.error("Primero debemos cargar las clases");
       return;
     }
 
@@ -170,7 +233,7 @@ export default function ProfesoresPage() {
           apellido: formulario.apellido.trim(),
           email: formulario.email.trim().toLowerCase(),
           telefono: formulario.telefono.trim(),
-          clase_id: seleccionado?.clase_id ?? null,
+          clase_ids: formulario.clase_ids,
         };
 
         if (modal === "editar" && seleccionado) {
@@ -212,9 +275,7 @@ export default function ProfesoresPage() {
   async function cambiarEstado(profesor: Profesor) {
     if (guardando) return;
 
-    const accion = profesor.activo
-      ? "desactivar"
-      : "activar";
+    const accion = profesor.activo ? "desactivar" : "activar";
 
     if (!confirm(`¿Querés ${accion} a ${profesor.nombre}?`)) {
       return;
@@ -241,12 +302,10 @@ export default function ProfesoresPage() {
   async function eliminarProfesor(profesor: Profesor) {
     if (guardando) return;
 
-    if (profesor.clase_id) {
-      toast.error("Primero debés quitar la clase asignada");
-      return;
-    }
-
-    if (!confirm(`¿Seguro que querés eliminar a ${profesor.nombre}?`)) {
+    if (!confirm(
+      `¿Seguro que querés eliminar a ${profesor.nombre}? ` +
+      "También se quitarán sus asignaciones de clases."
+    )) {
       return;
     }
 
@@ -285,8 +344,8 @@ export default function ProfesoresPage() {
   const inactivos = profesores.length - activos;
 
   const profesoresFiltrados = profesores.filter((p) => {
-    const texto = `${p.nombre} ${p.apellido || ""} ${p.email}`
-      .toLowerCase();
+    const texto =
+      `${p.nombre} ${p.apellido || ""} ${p.email}`.toLowerCase();
 
     const coincide = texto.includes(
       busqueda.trim().toLowerCase()
@@ -297,7 +356,12 @@ export default function ProfesoresPage() {
       (filtro === "activos" && p.activo) ||
       (filtro === "inactivos" && !p.activo);
 
-    return coincide && estado;
+    const coincideClase =
+      filtroClase === "todas" ||
+      (filtroClase === "sin-clase" && !p.clases?.length) ||
+      p.clases?.some((c) => String(c.id) === filtroClase);
+
+    return coincide && estado && coincideClase;
   });
 
   const estadisticas = [
@@ -321,8 +385,12 @@ export default function ProfesoresPage() {
     },
   ];
 
-  const inputClass =
-    "w-full border border-slate-300 rounded-xl px-3 py-3 outline-none focus:ring-2 focus:ring-blue-500";
+  const clasesFormulario = [
+    ...clases,
+    ...(seleccionado?.clases || []).filter(
+      (c) => !clases.some((actual) => actual.id === c.id)
+    ),
+  ];
 
   return (
     <main className="min-h-screen bg-slate-100 text-slate-800">
@@ -354,12 +422,10 @@ export default function ProfesoresPage() {
         </Link>
 
         <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-
           <div>
             <h2 className="text-2xl sm:text-3xl font-bold">
               Profesores
             </h2>
-
             <p className="text-sm text-slate-500 mt-1">
               Administración del equipo docente
             </p>
@@ -373,11 +439,9 @@ export default function ProfesoresPage() {
             <UserPlus size={20} />
             Nuevo profesor
           </button>
-
         </section>
 
         <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-
           {estadisticas.map((item) => {
             const Icono = item.icono;
 
@@ -394,7 +458,6 @@ export default function ProfesoresPage() {
                   <p className="text-sm text-slate-500">
                     {item.titulo}
                   </p>
-
                   <p className="text-2xl font-bold">
                     {cargando || error ? "-" : item.valor}
                   </p>
@@ -402,11 +465,9 @@ export default function ProfesoresPage() {
               </div>
             );
           })}
-
         </section>
 
-        <section className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row gap-3">
-
+        <section className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col lg:flex-row gap-3">
           <div className="relative flex-1">
             <Search
               size={19}
@@ -433,7 +494,34 @@ export default function ProfesoresPage() {
             <option value="inactivos">Inactivos</option>
           </select>
 
+          <select
+            aria-label="Filtrar por clase"
+            value={filtroClase}
+            onChange={(e) => setFiltroClase(e.target.value)}
+            className="border border-slate-300 rounded-xl px-4 py-3 bg-white"
+          >
+            <option value="todas">Todas las clases</option>
+            <option value="sin-clase">Sin clase asignada</option>
+
+            {clases.map((clase) => (
+              <option key={clase.id} value={clase.id}>
+                {clase.nombre}
+              </option>
+            ))}
+          </select>
         </section>
+
+        {errorClases && (
+          <div className="bg-amber-50 rounded-xl p-4 text-sm text-amber-800">
+            {errorClases}
+            <button
+              onClick={cargarClases}
+              className="ml-3 underline"
+            >
+              Reintentar
+            </button>
+          </div>
+        )}
 
         {cargando ? (
           <div className="flex justify-center items-center gap-2 py-12 text-slate-500">
@@ -452,7 +540,6 @@ export default function ProfesoresPage() {
           </div>
         ) : profesoresFiltrados.length === 0 ? (
           <div className="bg-white border border-slate-200 rounded-2xl p-10 text-center">
-
             <Users size={42} className="mx-auto text-slate-300 mb-4" />
 
             <h3 className="font-semibold text-lg">
@@ -462,19 +549,15 @@ export default function ProfesoresPage() {
             <p className="text-sm text-slate-500 mt-2">
               Registrá un profesor o modificá los filtros.
             </p>
-
           </div>
         ) : (
           <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-
             {profesoresFiltrados.map((profesor) => (
               <article
                 key={profesor.id}
                 className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4"
               >
-
                 <div className="flex items-center gap-3">
-
                   <div className="w-12 h-12 shrink-0 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-lg">
                     {profesor.nombre.charAt(0).toUpperCase()}
                   </div>
@@ -492,11 +575,9 @@ export default function ProfesoresPage() {
                       {profesor.activo ? "Activo" : "Inactivo"}
                     </span>
                   </div>
-
                 </div>
 
                 <div className="space-y-3 text-sm text-slate-600">
-
                   <div className="flex items-center gap-2">
                     <Mail size={16} className="shrink-0" />
                     <span className="break-all">{profesor.email}</span>
@@ -507,15 +588,27 @@ export default function ProfesoresPage() {
                     {profesor.telefono || "Sin teléfono"}
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <BookOpen size={16} className="shrink-0" />
-                    {profesor.clase_nombre || "Sin clase asignada"}
-                  </div>
+                  <div className="flex items-start gap-2">
+                    <BookOpen size={16} className="shrink-0 mt-1" />
 
+                    <div className="flex flex-wrap gap-2">
+                      {profesor.clases?.length ? (
+                        profesor.clases.map((clase) => (
+                          <span
+                            key={clase.id}
+                            className="bg-blue-50 text-blue-700 rounded-lg px-2 py-1 text-xs"
+                          >
+                            {clase.nombre}
+                          </span>
+                        ))
+                      ) : (
+                        <span>Sin clase asignada</span>
+                      )}
+                    </div>
+                  </div>
                 </div>
 
                 <div className="border-t border-slate-100 pt-4 grid grid-cols-2 gap-2">
-
                   <button
                     disabled={guardando}
                     onClick={() => abrirEditar(profesor)}
@@ -551,20 +644,15 @@ export default function ProfesoresPage() {
                     <Trash2 size={15} />
                     Eliminar
                   </button>
-
                 </div>
-
               </article>
             ))}
-
           </section>
         )}
-
       </div>
 
       {modal && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-
           <form
             onSubmit={guardar}
             role="dialog"
@@ -572,9 +660,7 @@ export default function ProfesoresPage() {
             aria-labelledby="titulo-modal"
             className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 space-y-5"
           >
-
             <div className="flex justify-between items-center gap-3">
-
               <h2 id="titulo-modal" className="text-xl font-bold">
                 {modal === "crear"
                   ? "Nuevo profesor"
@@ -592,13 +678,11 @@ export default function ProfesoresPage() {
               >
                 <X size={24} />
               </button>
-
             </div>
 
             {modal !== "password" && (
               <>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-
                   <label className="text-sm font-medium">
                     Nombre *
                     <input
@@ -623,7 +707,6 @@ export default function ProfesoresPage() {
                       })}
                     />
                   </label>
-
                 </div>
 
                 <label className="block text-sm font-medium">
@@ -652,6 +735,66 @@ export default function ProfesoresPage() {
                     })}
                   />
                 </label>
+
+                <fieldset className="space-y-3">
+                  <legend className="text-sm font-semibold">
+                    Clases asignadas
+                  </legend>
+
+                  <p className="text-xs text-slate-500">
+                    Podés seleccionar una o varias clases.
+                  </p>
+
+                  <div className="border border-slate-200 rounded-xl p-3 max-h-48 overflow-y-auto space-y-2">
+                    {cargandoClases ? (
+                      <p className="text-sm text-slate-500">
+                        Cargando clases...
+                      </p>
+                    ) : errorClases ? (
+                      <button
+                        type="button"
+                        onClick={cargarClases}
+                        className="text-red-600 text-sm underline"
+                      >
+                        Error al cargar. Reintentar
+                      </button>
+                    ) : clasesFormulario.length === 0 ? (
+                      <p className="text-sm text-slate-500">
+                        Todavía no hay clases disponibles.
+                      </p>
+                    ) : (
+                      clasesFormulario.map((clase) => (
+                        <label
+                          key={clase.id}
+                          className="flex items-center gap-3 p-2 rounded-lg hover:bg-slate-50 cursor-pointer"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={formulario.clase_ids.includes(clase.id)}
+                            disabled={
+                              guardando ||
+                              (
+                                clase.activo === false &&
+                                !formulario.clase_ids.includes(clase.id)
+                              )
+                            }
+                            onChange={() => seleccionarClase(clase.id)}
+                            className="w-4 h-4 accent-blue-700"
+                          />
+
+                          <span className="text-sm">
+                            {clase.nombre}
+                            {clase.activo === false ? " (Inactiva)" : ""}
+                          </span>
+                        </label>
+                      ))
+                    )}
+                  </div>
+
+                  <p className="text-xs text-blue-700 font-medium">
+                    {formulario.clase_ids.length} clases seleccionadas
+                  </p>
+                </fieldset>
               </>
             )}
 
@@ -681,7 +824,6 @@ export default function ProfesoresPage() {
             )}
 
             <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-4 border-t">
-
               <button
                 type="button"
                 disabled={guardando}
@@ -693,19 +835,21 @@ export default function ProfesoresPage() {
 
               <button
                 type="submit"
-                disabled={guardando}
+                disabled={
+                  guardando ||
+                  (
+                    modal !== "password" &&
+                    (cargandoClases || !!errorClases)
+                  )
+                }
                 className="px-5 py-3 bg-blue-700 hover:bg-blue-800 text-white rounded-xl disabled:opacity-50"
               >
                 {guardando ? "Guardando..." : "Guardar cambios"}
               </button>
-
             </div>
-
           </form>
-
         </div>
       )}
-
     </main>
   );
 }
