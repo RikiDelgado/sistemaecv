@@ -77,6 +77,19 @@ export default function DashboardPage() {
 
   if (!usuario) return null;
 
+  const esAdministrador =
+    usuario.rol === "admin" ||
+    usuario.rol === "superadmin";
+
+  const modulosVisibles = esAdministrador
+    ? modulos
+    : usuario.rol === "docente"
+      ? modulos.filter((modulo) =>
+          ["Estudiantes", "Asistencia", "Mi perfil y calendario"]
+            .includes(modulo.titulo)
+        )
+      : [];
+
   return (
     <main className="min-h-screen bg-slate-100 text-slate-800">
 
@@ -155,7 +168,7 @@ export default function DashboardPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
 
-            {modulos.map((modulo) => {
+            {modulosVisibles.map((modulo) => {
               const Icono = modulo.icono;
 
               const contenido = (
