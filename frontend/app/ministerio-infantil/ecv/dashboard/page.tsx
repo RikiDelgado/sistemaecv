@@ -63,11 +63,11 @@ const modulos = [
   },
   {
     titulo: "Mi perfil y calendario",
-    descripcion: "Gestionar datos personales y actividades.",
+    descripcion: "Gestionar datos personales, seguridad y actividades.",
     icono: UserCircle,
     ruta: `${base}/perfil`,
     color: "bg-purple-100 text-purple-600",
-    activo: false,
+    activo: true,
   },
 ];
 

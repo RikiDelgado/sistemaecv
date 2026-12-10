@@ -18,6 +18,7 @@ import clasesRoutes from "./modules/iglesia/ministerio-infantil/ecv/routes/clase
 import usuarioRoutes from "./modules/iglesia/ministerio-infantil/ecv/routes/usuario.routes.js";
 import asistenciasAdminRoutes from "./modules/iglesia/ministerio-infantil/ecv/routes/asistenciasAdmin.routes.js";
 import finanzasRoutes from "./modules/iglesia/ministerio-infantil/ecv/routes/finanzas.routes.js";
+import perfilRoutes from "./modules/iglesia/ministerio-infantil/ecv/routes/perfil.routes.js";
 
 // Middlewares
 import { errorMiddleware } from "./middlewares/error.middleware.js";
@@ -65,6 +66,7 @@ app.use(`${ecv}/usuarios`, usuarioRoutes);
 app.use(`${ecv}/admin/asistencias`, asistenciasAdminRoutes);
 app.use(`${ecv}/ediciones`, edicionesRoutes);
 app.use(`${ecv}/finanzas`, finanzasRoutes);
+app.use(`${ecv}/perfil`, perfilRoutes);
 
 // Comprobar conexión
 app.get("/", async (req, res) => {
