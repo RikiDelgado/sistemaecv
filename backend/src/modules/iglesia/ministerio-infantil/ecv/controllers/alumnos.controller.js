@@ -2,39 +2,80 @@
 
 import pool from "../../../../../config/db.js";
 
-function errorPeticion(message, status = 400) {
-  return Object.assign(new Error(message), { status });
+function errorPeticion(message, status = 400, evento = "VALIDACION_FALLIDA") {
+  return Object.assign(new Error(message), { status, evento });
 }
 
-function responderError(res, error) {
+// LOGS SEGUROS: NO REGISTRAR DATOS PERSONALES
+function registrarInscripcion(manual, evento, estado) {
+  console.info(JSON.stringify({
+    operacion: manual
+      ? "INSCRIPCION_MANUAL"
+      : "INSCRIPCION_PUBLICA",
+    evento,
+    estado,
+  }));
+}
+
+function clasificarError(error) {
   if (error.status) {
-    return res.status(error.status).json({
-      error: error.message,
-    });
+    return {
+      estado: error.status,
+      evento: error.evento || "VALIDACION_FALLIDA",
+      mensaje: error.message,
+    };
   }
 
   if (error.code === "23505") {
-    return res.status(409).json({
-      error: "Ya existe un estudiante con ese DNI",
-    });
+    return {
+      estado: 409,
+      evento: "DNI_DUPLICADO",
+      mensaje: "Ya existe un estudiante con ese DNI",
+    };
   }
 
   if (error.code === "23503") {
-    return res.status(409).json({
-      error: "El registro tiene datos relacionados",
-    });
+    return {
+      estado: 409,
+      evento: "REGISTRO_RELACIONADO",
+      mensaje: "El registro tiene datos relacionados",
+    };
   }
 
   if (["22P02", "22007", "22008", "23502"].includes(error.code)) {
-    return res.status(400).json({
-      error: "Los datos ingresados no son válidos",
-    });
+    return {
+      estado: 400,
+      evento: "DATOS_INVALIDOS",
+      mensaje: "Los datos ingresados no son válidos",
+    };
   }
 
-  console.error("Error en estudiantes:", error.code || error.name);
+  return {
+    estado: 500,
+    evento: "ERROR_INTERNO",
+    mensaje: "Error al gestionar estudiantes",
+  };
+}
 
-  return res.status(500).json({
-    error: "Error al gestionar estudiantes",
+function responderError(res, error, manual = null) {
+  const resultado = clasificarError(error);
+
+  if (manual !== null) {
+    registrarInscripcion(
+      manual,
+      resultado.evento,
+      resultado.estado
+    );
+  } else if (resultado.estado === 500) {
+    console.error(JSON.stringify({
+      operacion: "GESTION_ESTUDIANTES",
+      evento: "ERROR_INTERNO",
+      estado: 500,
+    }));
+  }
+
+  return res.status(resultado.estado).json({
+    error: resultado.mensaje,
   });
 }
 
@@ -61,7 +102,11 @@ function validarId(valor) {
   const id = Number(valor);
 
   if (!Number.isSafeInteger(id) || id <= 0) {
-    throw errorPeticion("Identificador inválido");
+    throw errorPeticion(
+      "Identificador inválido",
+      400,
+      "IDENTIFICADOR_INVALIDO"
+    );
   }
 
   return id;
@@ -86,11 +131,19 @@ function validarDatos(body) {
   const fecha = String(body.fecha_nacimiento ?? "").slice(0, 10);
 
   if (!nombre || !apellido) {
-    throw errorPeticion("Nombre y apellido obligatorios");
+    throw errorPeticion(
+      "Nombre y apellido obligatorios",
+      400,
+      "DATOS_OBLIGATORIOS"
+    );
   }
 
   if (!/^\d{5,15}$/.test(dni)) {
-    throw errorPeticion("DNI inválido");
+    throw errorPeticion(
+      "DNI inválido",
+      400,
+      "DNI_INVALIDO"
+    );
   }
 
   const fechaValida = new Date(`${fecha}T00:00:00Z`);
@@ -101,7 +154,11 @@ function validarDatos(body) {
     fechaValida.toISOString().slice(0, 10) !== fecha ||
     fecha > new Date().toISOString().slice(0, 10)
   ) {
-    throw errorPeticion("Fecha de nacimiento inválida");
+    throw errorPeticion(
+      "Fecha de nacimiento inválida",
+      400,
+      "FECHA_INVALIDA"
+    );
   }
 
   return [
@@ -136,7 +193,11 @@ async function validarClase(client, claseId, alumnoId = null) {
   const clase = result.rows[0];
 
   if (!clase || clase.eliminado || !clase.activo) {
-    throw errorPeticion("La clase no está disponible");
+    throw errorPeticion(
+      "La clase no está disponible",
+      400,
+      "CLASE_NO_DISPONIBLE"
+    );
   }
 
   const ocupacion = await client.query(`
@@ -151,7 +212,8 @@ async function validarClase(client, claseId, alumnoId = null) {
   ) {
     throw errorPeticion(
       "La clase alcanzó su capacidad máxima",
-      409
+      409,
+      "CAPACIDAD_AGOTADA"
     );
   }
 }
@@ -196,19 +258,23 @@ async function crearAlumno(req, res, manual = false) {
       return result.rows[0];
     });
 
+    registrarInscripcion(manual, "OK", 201);
+
     res.status(201).json({
       mensaje: "Estudiante inscripto correctamente",
       alumno: manual ? alumno : { id: alumno.id },
     });
   } catch (error) {
-    responderError(res, error);
+    responderError(res, error, manual);
   }
 }
 
+// INSCRIPCION PUBLICA MEDIANTE QR
 export function inscribirAlumno(req, res) {
   return crearAlumno(req, res, false);
 }
 
+// INSCRIPCION MANUAL ADMINISTRATIVA
 export function inscribirAlumnoManual(req, res) {
   return crearAlumno(req, res, true);
 }
@@ -309,7 +375,10 @@ export async function obtenerAlumno(req, res) {
     }
 
     if (!result.rowCount) {
-      throw errorPeticion("Estudiante no encontrado", 404);
+      throw errorPeticion(
+        "Estudiante no encontrado",
+        404
+      );
     }
 
     res.json(result.rows[0]);
@@ -340,7 +409,10 @@ export async function moverAlumno(req, res) {
       `, [claseId, id]);
 
       if (!result.rowCount) {
-        throw errorPeticion("Estudiante no encontrado", 404);
+        throw errorPeticion(
+          "Estudiante no encontrado",
+          404
+        );
       }
 
       return result.rows[0];
@@ -394,7 +466,10 @@ export async function editarAlumno(req, res) {
       `, [...datos, claseId, id, cambiarClase]);
 
       if (!result.rowCount) {
-        throw errorPeticion("Estudiante no encontrado", 404);
+        throw errorPeticion(
+          "Estudiante no encontrado",
+          404
+        );
       }
 
       return result.rows[0];
@@ -418,7 +493,10 @@ export async function eliminarAlumno(req, res) {
     `, [id]);
 
     if (!result.rowCount) {
-      throw errorPeticion("Estudiante no encontrado", 404);
+      throw errorPeticion(
+        "Estudiante no encontrado",
+        404
+      );
     }
 
     res.json({
