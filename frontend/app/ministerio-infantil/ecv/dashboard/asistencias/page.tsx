@@ -1,312 +1,403 @@
-﻿// frontend/app/dashboard/asistencias/page.tsx
+﻿// frontend/app/ministerio-infantil/ecv/dashboard/asistencias/page.tsx
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/useAuth";
+
+import {
+  ArrowLeft,
+  ClipboardCheck,
+  CalendarDays,
+  Search,
+  Plus,
+  Pencil,
+  Trash2,
+  BookOpen,
+} from "lucide-react";
+
 import AsistenciaModal from "./components/AsistenciaModal";
 import BuscarAlumno from "./components/BuscarAlumno";
 import ClaseCard from "./components/ClaseCard";
 
-function formatFecha(fecha: string) {
-  return fecha.split("T")[0];
+const BASE = "/ministerio-infantil/ecv";
+const API = `${BASE}/admin/asistencias`;
+
+type Clase = {
+  id: number;
+  nombre: string;
+  activo?: boolean;
+  capacidad_maxima?: number;
+  cantidad_alumnos?: number;
+};
+
+type Dia = {
+  id: number;
+  titulo: string;
+  fecha: string;
+  clase_id: number;
+  clase_nombre: string;
+  presentes: number;
+  tardes: number;
+  ausentes: number;
+};
+
+function fechaLocal() {
+  const hoy = new Date();
+
+  return [
+    hoy.getFullYear(),
+    String(hoy.getMonth() + 1).padStart(2, "0"),
+    String(hoy.getDate()).padStart(2, "0"),
+  ].join("-");
 }
 
-function esHoy(fecha: string) {
-  const hoy = new Date().toISOString().split("T")[0];
-  return formatFecha(fecha) === hoy;
+function formatFecha(fecha: string) {
+  return fecha.split("T")[0].split("-").reverse().join("/");
 }
 
 export default function AsistenciasPage() {
   const usuario = useAuth();
+  const rol = usuario?.rol;
 
-  const [clases, setClases] = useState<any[]>([]);
-  const [dias, setDias] = useState<any[]>([]);
+  const administrador =
+    rol === "admin" || rol === "superadmin";
+
+  const [clases, setClases] = useState<Clase[]>([]);
+  const [dias, setDias] = useState<Dia[]>([]);
   const [claseSeleccionada, setClaseSeleccionada] =
-    useState<any>(null);
+    useState<Clase | null>(null);
+
+  const [diaSeleccionado, setDiaSeleccionado] =
+    useState<Dia | null>(null);
+
   const [modalAbierto, setModalAbierto] = useState(false);
   const [error, setError] = useState("");
-  const [vista, setVista] =
-    useState<"lista" | "buscar">("lista");
+  const [cargando, setCargando] = useState(true);
+  const [eliminando, setEliminando] = useState<number | null>(null);
+  const [vista, setVista] = useState<"lista" | "buscar">("lista");
 
-  /* ===============================
-     CARGA INICIAL
-  =================================*/
-  useEffect(() => {
-    cargarClases();
-    cargarDias();
+  const cargarDias = useCallback(async () => {
+    try {
+      const data = await apiFetch(`${API}/dias`);
+      setDias(data);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Error al cargar asistencias"
+      );
+    }
   }, []);
 
-  async function cargarClases() {
-    try {
-      const data = await apiFetch("/clases");
-      setClases(data);
-    } catch (err: any) {
-      setError(err.message);
-    }
-  }
+  const cargarDatos = useCallback(async () => {
+    if (!rol) return;
 
-  async function cargarDias() {
+    setCargando(true);
+    setError("");
+
     try {
-      const data = await apiFetch(
-        "/admin/asistencias/dias"
+      const rutaClases =
+        rol === "docente"
+          ? `${BASE}/clases/docente/mis-clases`
+          : `${BASE}/clases`;
+
+      const [datosClases, datosDias] = await Promise.all([
+        apiFetch(rutaClases),
+        apiFetch(`${API}/dias`),
+      ]);
+
+      setClases(datosClases);
+      setDias(datosDias);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Error al cargar datos"
       );
-      setDias(data);
-    } catch (err: any) {
-      setError(err.message);
+    } finally {
+      setCargando(false);
     }
-  }
+  }, [rol]);
 
-  /* ===============================
-     MÃ‰TRICAS
-  =================================*/
+  useEffect(() => {
+    cargarDatos();
+  }, [cargarDatos]);
+
   const metricas = useMemo(() => {
-    const hoy = new Date();
-    const mes = hoy.getMonth();
-    const anio = hoy.getFullYear();
-
-    const esteMes = dias.filter((d) => {
-      const f = new Date(d.fecha);
-      return (
-        f.getMonth() === mes &&
-        f.getFullYear() === anio
-      );
-    });
+    const hoy = fechaLocal();
 
     return {
       total: dias.length,
-      esteMes: esteMes.length,
       clases: clases.length,
-      hoy: dias.some((d) => esHoy(d.fecha)) ? 1 : 0,
+      esteMes: dias.filter(
+        (d) => d.fecha.startsWith(hoy.slice(0, 7))
+      ).length,
+      hoy: dias.filter(
+        (d) => d.fecha.split("T")[0] === hoy
+      ).length,
     };
   }, [dias, clases]);
 
+  function abrirModal(dia: Dia | null = null) {
+    setDiaSeleccionado(dia);
+    setModalAbierto(true);
+  }
+
+  async function eliminarDia(dia: Dia) {
+    if (!administrador || eliminando !== null) return;
+
+    if (!window.confirm(
+      "¿Eliminar esta asistencia y todos sus registros? Esta acción no se puede deshacer."
+    )) return;
+
+    setEliminando(dia.id);
+    setError("");
+
+    try {
+      await apiFetch(`${API}/dias/${dia.id}`, {
+        method: "DELETE",
+      });
+
+      await cargarDias();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Error al eliminar"
+      );
+    } finally {
+      setEliminando(null);
+    }
+  }
+
   if (!usuario) return null;
 
+  if (!administrador && rol !== "docente") {
+    return (
+      <main className="p-6">
+        <p>No tenés permisos para acceder a este módulo.</p>
+        <Link href={`${BASE}/dashboard`}>Volver al panel</Link>
+      </main>
+    );
+  }
+
   return (
-    <main className="min-h-screen p-6 space-y-6 bg-[#F6E9CF]">
-      <Link
-        href="/dashboard"
-        className="text-blue-600 underline"
-      >
-        â¬… Volver al panel principal
-      </Link>
-
-      <div>
-        <h1 className="text-3xl font-bold text-[#6B3E26]">
-          GestiÃ³n de Asistencia
-        </h1>
-        <p className="text-[#8B5E3C]">
-          Control de asistencia y reportes
-        </p>
-      </div>
-
-      {/* BOTONES SUPERIORES */}
-      <div className="flex gap-4 bg-[#EED9B6] p-4 rounded-xl">
-        <button
-          onClick={() => {
-            setVista("lista");
-            setClaseSeleccionada(null);
-          }}
-          className={`px-4 py-2 rounded-lg ${
-            vista === "lista"
-              ? "bg-[#6B3E26] text-white"
-              : "bg-gray-200"
-          }`}
-        >
-          ðŸ“‹ Lista de Asistencias
-        </button>
-
-        <button
-          onClick={() => {
-            setVista("buscar");
-            setClaseSeleccionada(null);
-          }}
-          className={`px-4 py-2 rounded-lg ${
-            vista === "buscar"
-              ? "bg-green-600 text-white"
-              : "bg-gray-200"
-          }`}
-        >
-          ðŸ” Buscar Alumno
-        </button>
-      </div>
-
-      {/* MÃ‰TRICAS */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <MetricCard
-          label="Total Asistencias"
-          value={metricas.total}
-        />
-        <MetricCard
-          label="Este Mes"
-          value={metricas.esteMes}
-        />
-        <MetricCard
-          label="Clases"
-          value={metricas.clases}
-        />
-        <MetricCard
-          label="Hoy"
-          value={metricas.hoy}
-        />
-      </div>
-
-      {/* VISTA BUSCAR */}
-      {vista === "buscar" && <BuscarAlumno />}
-
-      {/* LISTA DE CLASES */}
-      {vista === "lista" && !claseSeleccionada && (
-        <div className="space-y-4">
-          {clases.map((clase) => (
-            <ClaseCard
-              key={clase.id}
-              clase={clase}
-              onClick={setClaseSeleccionada}
-            />
-          ))}
-        </div>
-      )}
-
-      {/* DÃAS DE LA CLASE */}
-      {vista === "lista" && claseSeleccionada && (
-        <div className="space-y-4">
-          <button
-            onClick={() => setClaseSeleccionada(null)}
-            className="text-blue-600 underline"
+    <main className="min-h-screen bg-slate-100 text-slate-800">
+      <header className="bg-[#142b48] text-white">
+        <div className="max-w-7xl mx-auto px-5 py-5 flex items-center gap-4">
+          <Link
+            href={`${BASE}/dashboard`}
+            aria-label="Volver al panel"
+            className="bg-white/10 p-3 rounded-xl"
           >
-            â¬… Volver a clases
+            <ArrowLeft size={21} />
+          </Link>
+
+          <div>
+            <h1 className="text-xl font-bold">
+              Gestión de asistencias
+            </h1>
+            <p className="text-sm text-blue-200">
+              Ministerio Infantil | ECV
+            </p>
+          </div>
+        </div>
+      </header>
+
+      <div className="max-w-7xl mx-auto p-4 sm:p-6 space-y-6">
+        <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {[
+            { label: "Registros", value: metricas.total },
+            { label: "Este mes", value: metricas.esteMes },
+            { label: "Clases", value: metricas.clases },
+            { label: "Hoy", value: metricas.hoy },
+          ].map((item) => (
+            <div
+              key={item.label}
+              className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm"
+            >
+              <p className="text-sm text-slate-500">{item.label}</p>
+              <p className="text-3xl font-bold text-[#142b48] mt-2">
+                {item.value}
+              </p>
+            </div>
+          ))}
+        </section>
+
+        <div className="flex flex-wrap gap-3">
+          <button
+            onClick={() => {
+              setVista("lista");
+              setClaseSeleccionada(null);
+            }}
+            className={`flex items-center gap-2 px-4 py-3 rounded-xl font-medium ${
+              vista === "lista"
+                ? "bg-[#142b48] text-white"
+                : "bg-white text-slate-700"
+            }`}
+          >
+            <ClipboardCheck size={18} />
+            Asistencias
           </button>
 
-          <div className="flex justify-between items-center">
-            <h2 className="text-2xl font-bold text-[#6B3E26]">
-              {claseSeleccionada.nombre}
-            </h2>
+          <button
+            onClick={() => setVista("buscar")}
+            className={`flex items-center gap-2 px-4 py-3 rounded-xl font-medium ${
+              vista === "buscar"
+                ? "bg-[#142b48] text-white"
+                : "bg-white text-slate-700"
+            }`}
+          >
+            <Search size={18} />
+            Buscar estudiante
+          </button>
+        </div>
 
-            {/* BOTÃ“N CREAR ASISTENCIA */}
+        {error && (
+          <div className="bg-red-50 text-red-700 border border-red-200 p-4 rounded-xl">
+            {error}
             <button
-              onClick={() => setModalAbierto(true)}
-              className="bg-green-600 text-white px-4 py-2 rounded-lg"
+              onClick={cargarDatos}
+              className="block underline mt-2"
             >
-              âž• Crear Asistencia
+              Reintentar
             </button>
           </div>
+        )}
 
-          {dias
-            .filter(
-              (d) =>
-                d.clase_id === claseSeleccionada.id
-            )
-            .map((dia) => (
-              <div
-                key={dia.id}
-                className="bg-[#F3E3C8] rounded-xl p-4 flex justify-between items-center"
-              >
-                <div>
-                  <h3 className="font-bold">
-                    ðŸ“… {formatFecha(dia.fecha)}
-                  </h3>
+        {cargando && (
+          <p className="text-center text-slate-500 py-10">
+            Cargando información...
+          </p>
+        )}
 
-                  <div className="flex gap-4 mt-2 text-sm">
-                    <span className="text-green-700">
-                      âœ… {dia.presentes ?? 0}
-                    </span>
-                    <span className="text-yellow-600">
-                      â° {dia.tardes ?? 0}
-                    </span>
-                    <span className="text-red-600">
-                      âŒ {dia.ausentes ?? 0}
-                    </span>
-                  </div>
-                </div>
+        {!cargando && vista === "buscar" && (
+          <BuscarAlumno />
+        )}
 
-                <div className="flex gap-3">
-                  <button
-                    onClick={() =>
-                      setModalAbierto(true)
-                    }
-                    className="bg-blue-600 text-white px-4 py-2 rounded-lg"
-                  >
-                    {esHoy(dia.fecha)
-                      ? "âœï¸ Editar"
-                      : "ðŸŸ¢ Tomar"}
-                  </button>
+        {!cargando && vista === "lista" && !claseSeleccionada && (
+          <section className="space-y-4">
+            <h2 className="flex items-center gap-2 text-lg font-bold">
+              <BookOpen size={20} />
+              {administrador ? "Clases disponibles" : "Mis clases"}
+            </h2>
 
-                  <button
-                    onClick={async () => {
-                      if (
-                        !confirm(
-                          "Â¿Eliminar asistencia?"
-                        )
-                      )
-                        return;
+            {clases.length === 0 && (
+              <p className="bg-white rounded-xl p-6 text-slate-500">
+                No hay clases disponibles.
+              </p>
+            )}
 
-                      await apiFetch(
-                        `/admin/asistencias/dias/${dia.id}`,
-                        {
-                          method: "DELETE",
-                        }
-                      );
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {clases.map((clase) => (
+                <ClaseCard
+                  key={clase.id}
+                  clase={clase}
+                  onClick={setClaseSeleccionada}
+                />
+              ))}
+            </div>
+          </section>
+        )}
 
-                      cargarDias();
-                    }}
-                    className="bg-red-600 text-white px-4 py-2 rounded-lg"
-                  >
-                    ðŸ—‘
-                  </button>
-                </div>
-              </div>
-            ))}
-
-          {/* BOTÃ“N SI NO EXISTE ASISTENCIA HOY */}
-          {!dias.some(
-            (d) =>
-              d.clase_id ===
-                claseSeleccionada.id &&
-              esHoy(d.fecha)
-          ) && (
+        {!cargando && vista === "lista" && claseSeleccionada && (
+          <section className="space-y-4">
             <button
-              onClick={() => setModalAbierto(true)}
-              className="bg-green-700 text-white px-5 py-2 rounded-lg"
+              onClick={() => setClaseSeleccionada(null)}
+              className="flex items-center gap-2 text-blue-700 font-medium"
             >
-              ðŸŸ¢ Tomar asistencia de hoy
+              <ArrowLeft size={17} />
+              Volver a clases
             </button>
-          )}
-        </div>
-      )}
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-2xl font-bold">
+                {claseSeleccionada.nombre}
+              </h2>
+
+              {claseSeleccionada.activo !== false && (
+                <button
+                  onClick={() => abrirModal()}
+                  className="flex items-center gap-2 bg-blue-700 text-white px-4 py-3 rounded-xl"
+                >
+                  <Plus size={18} />
+                  Nueva asistencia
+                </button>
+              )}
+            </div>
+
+            {dias.filter(
+              (d) => d.clase_id === claseSeleccionada.id
+            ).length === 0 && (
+              <p className="bg-white p-6 rounded-xl text-slate-500">
+                Todavía no hay asistencias registradas.
+              </p>
+            )}
+
+            {dias
+              .filter((d) => d.clase_id === claseSeleccionada.id)
+              .map((dia) => (
+                <article
+                  key={dia.id}
+                  className="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                >
+                  <div>
+                    <h3 className="flex items-center gap-2 font-bold">
+                      <CalendarDays size={19} />
+                      {formatFecha(dia.fecha)}
+                    </h3>
+
+                    <p className="text-sm text-slate-500 mt-1">
+                      {dia.titulo}
+                    </p>
+
+                    <div className="flex flex-wrap gap-3 mt-3 text-xs font-semibold">
+                      <span className="bg-emerald-50 text-emerald-700 p-2 rounded-lg">
+                        Presentes: {dia.presentes}
+                      </span>
+                      <span className="bg-amber-50 text-amber-700 p-2 rounded-lg">
+                        Tardes: {dia.tardes}
+                      </span>
+                      <span className="bg-red-50 text-red-700 p-2 rounded-lg">
+                        Ausentes: {dia.ausentes}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => abrirModal(dia)}
+                      className="flex items-center gap-2 bg-blue-50 text-blue-700 px-4 py-2 rounded-xl"
+                    >
+                      <Pencil size={16} />
+                      Editar
+                    </button>
+
+                    {administrador && (
+                      <button
+                        disabled={eliminando !== null}
+                        onClick={() => eliminarDia(dia)}
+                        className="flex items-center gap-2 bg-red-50 text-red-700 px-4 py-2 rounded-xl disabled:opacity-50"
+                      >
+                        <Trash2 size={16} />
+                        {eliminando === dia.id
+                          ? "Eliminando..."
+                          : "Eliminar"}
+                      </button>
+                    )}
+                  </div>
+                </article>
+              ))}
+          </section>
+        )}
+      </div>
 
       <AsistenciaModal
         abierto={modalAbierto}
         clase={claseSeleccionada}
-        onCerrar={() => setModalAbierto(false)}
+        dia={diaSeleccionado}
+        onCerrar={() => {
+          setModalAbierto(false);
+          setDiaSeleccionado(null);
+        }}
         onGuardado={cargarDias}
       />
-
-      {error && (
-        <p className="text-red-600">{error}</p>
-      )}
     </main>
   );
 }
-
-/* COMPONENTE MÃ‰TRICA */
-function MetricCard({
-  label,
-  value,
-}: {
-  label: string;
-  value: number;
-}) {
-  return (
-    <div className="bg-[#F1DDC1] p-4 rounded-xl">
-      <p className="text-sm text-[#8B5E3C]">
-        {label}
-      </p>
-      <p className="text-2xl font-bold">
-        {value}
-      </p>
-    </div>
-  );
-}
-
