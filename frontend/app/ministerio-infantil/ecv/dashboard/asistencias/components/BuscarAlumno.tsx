@@ -1,153 +1,196 @@
-﻿//frontend/app/dashboard/asistencias/components/BuscarAlumno.tsx
+﻿// frontend/app/ministerio-infantil/ecv/dashboard/asistencias/components/BuscarAlumno.tsx
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { apiFetch } from "@/lib/api";
+import { Search, UserRound } from "lucide-react";
+
+const API = "/ministerio-infantil/ecv/admin/asistencias";
+
+type Alumno = {
+  id: number;
+  nombre: string;
+  apellido: string;
+  presentes: number;
+  tardes: number;
+  ausentes: number;
+};
+
+type Historial = {
+  fecha: string;
+  clase: string;
+  estado: string;
+};
 
 export default function BuscarAlumno() {
   const [busqueda, setBusqueda] = useState("");
-  const [resultados, setResultados] = useState<any[]>([]);
-  const [alumnoSeleccionado, setAlumnoSeleccionado] = useState<any>(null);
-  const [historial, setHistorial] = useState<any[]>([]);
+  const [alumnos, setAlumnos] = useState<Alumno[]>([]);
+  const [seleccionado, setSeleccionado] =
+    useState<Alumno | null>(null);
+  const [historial, setHistorial] = useState<Historial[]>([]);
+  const [cargando, setCargando] = useState(false);
+  const [buscado, setBuscado] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    if (busqueda.length < 2) {
-      setResultados([]);
-      return;
+  async function buscar() {
+    if (busqueda.trim().length < 2 || cargando) return;
+
+    setCargando(true);
+    setError("");
+    setSeleccionado(null);
+    setHistorial([]);
+    setAlumnos([]);
+
+    try {
+      const data = await apiFetch(
+        `${API}/buscar-alumno?q=${encodeURIComponent(busqueda.trim())}`
+      );
+
+      setAlumnos(data);
+      setBuscado(true);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Error al buscar"
+      );
+    } finally {
+      setCargando(false);
     }
-
-    const timeout = setTimeout(async () => {
-      try {
-        const data = await apiFetch(
-          `/admin/asistencias/buscar-alumno?q=${busqueda}`
-        );
-        setResultados(data);
-      } catch (err: any) {
-        setError(err.message);
-      }
-    }, 300);
-
-    return () => clearTimeout(timeout);
-  }, [busqueda]);
-
-  async function cargarHistorial(alumno: any) {
-    setAlumnoSeleccionado(alumno);
-    const data = await apiFetch(
-      `/admin/asistencias/alumno/${alumno.id}`
-    );
-    setHistorial(data);
   }
 
-  const resumen = historial.reduce(
-    (acc, item) => {
-      if (item.estado === "presente") acc.presentes++;
-      if (item.estado === "tarde") acc.tardes++;
-      if (item.estado === "ausente") acc.ausentes++;
-      return acc;
-    },
-    { presentes: 0, tardes: 0, ausentes: 0 }
-  );
+  async function verHistorial(alumno: Alumno) {
+    setSeleccionado(alumno);
+    setHistorial([]);
+    setCargando(true);
+    setError("");
+
+    try {
+      const data = await apiFetch(
+        `${API}/alumno/${alumno.id}`
+      );
+
+      setHistorial(data);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Error al obtener historial"
+      );
+    } finally {
+      setCargando(false);
+    }
+  }
 
   return (
-    <div className="bg-[#F3E3C8] p-6 rounded-xl space-y-4">
-      <h2 className="text-xl font-bold text-[#6B3E26]">
-        Buscar Estudiante
+    <section className="bg-white border border-slate-200 rounded-2xl p-5 space-y-5">
+      <h2 className="text-lg font-bold text-slate-800">
+        Historial de estudiantes
       </h2>
 
-      <input
-        type="text"
-        placeholder="Escriba al menos 2 caracteres..."
-        className="w-full border p-3 rounded-lg"
-        value={busqueda}
-        onChange={(e) => setBusqueda(e.target.value)}
-      />
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          buscar();
+        }}
+        className="flex flex-col sm:flex-row gap-3"
+      >
+        <input
+          value={busqueda}
+          onChange={(e) => setBusqueda(e.target.value)}
+          placeholder="Nombre o apellido..."
+          className="flex-1 min-w-0 border border-slate-300 rounded-xl p-3"
+        />
 
-      {/* Resultados */}
-      {resultados.length > 0 && (
-        <div className="bg-white rounded-lg shadow p-2 space-y-2">
-          {resultados.map((alumno) => (
-            <div
-              key={alumno.id}
-              onClick={() => cargarHistorial(alumno)}
-              className="cursor-pointer hover:bg-gray-100 p-2 rounded"
-            >
-              {alumno.apellido}, {alumno.nombre}
-            </div>
-          ))}
-        </div>
+        <button
+          disabled={cargando || busqueda.trim().length < 2}
+          className="flex justify-center items-center gap-2 bg-[#142b48] text-white px-5 py-3 rounded-xl disabled:opacity-50"
+        >
+          <Search size={18} />
+          Buscar
+        </button>
+      </form>
+
+      {error && (
+        <p className="bg-red-50 text-red-700 p-3 rounded-xl">
+          {error}
+        </p>
       )}
 
-      {/* Alumno seleccionado */}
-      {alumnoSeleccionado && (
-        <div className="space-y-4">
-          <div className="bg-[#EED9B6] p-4 rounded-xl">
-            <h3 className="font-bold text-lg">
-              {alumnoSeleccionado.nombre}{" "}
-              {alumnoSeleccionado.apellido}
-            </h3>
+      {cargando && <p>Cargando...</p>}
 
-            <div className="grid grid-cols-3 gap-4 mt-3 text-center">
-              <div className="bg-green-200 p-3 rounded">
-                <p className="text-xl font-bold">
-                  {resumen.presentes}
-                </p>
-                <p>Presentes</p>
-              </div>
+      {buscado && !cargando && alumnos.length === 0 && (
+        <p className="text-slate-500">
+          No se encontraron estudiantes.
+        </p>
+      )}
 
-              <div className="bg-yellow-200 p-3 rounded">
-                <p className="text-xl font-bold">
-                  {resumen.tardes}
-                </p>
-                <p>Tardes</p>
-              </div>
-
-              <div className="bg-red-200 p-3 rounded">
-                <p className="text-xl font-bold">
-                  {resumen.ausentes}
-                </p>
-                <p>Ausentes</p>
-              </div>
+      <div className="space-y-3">
+        {alumnos.map((alumno) => (
+          <button
+            key={alumno.id}
+            disabled={cargando}
+            onClick={() => verHistorial(alumno)}
+            className="w-full text-left border border-slate-200 rounded-xl p-4 hover:bg-blue-50"
+          >
+            <div className="flex items-center gap-3">
+              <UserRound size={20} />
+              <span className="font-semibold">
+                {alumno.apellido}, {alumno.nombre}
+              </span>
             </div>
-          </div>
 
-          {/* Historial */}
-          <div className="space-y-2">
-            <h4 className="font-bold">Historial de Asistencias</h4>
+            <div className="flex flex-wrap gap-4 text-sm mt-3">
+              <span className="text-emerald-700">
+                Presentes: {alumno.presentes}
+              </span>
+              <span className="text-amber-700">
+                Tardes: {alumno.tardes}
+              </span>
+              <span className="text-red-700">
+                Ausentes: {alumno.ausentes}
+              </span>
+            </div>
+          </button>
+        ))}
+      </div>
 
-            {historial.map((h) => (
-              <div
-                key={h.id}
-                className="bg-white p-3 rounded flex justify-between"
-              >
-                <div>
-                  <p className="font-semibold">
-                    {h.clase_nombre}
-                  </p>
-                  <p className="text-sm text-gray-500">
-                    {h.fecha}
-                  </p>
-                </div>
+      {seleccionado && !cargando && !error && (
+        <div className="border-t pt-5">
+          <h3 className="font-bold mb-4">
+            Historial de {seleccionado.nombre} {seleccionado.apellido}
+          </h3>
 
-                <span
-                  className={`px-3 py-1 rounded text-white ${
-                    h.estado === "presente"
-                      ? "bg-green-600"
-                      : h.estado === "tarde"
-                      ? "bg-yellow-500"
-                      : "bg-red-600"
-                  }`}
-                >
-                  {h.estado}
-                </span>
-              </div>
-            ))}
+          {historial.length === 0 && (
+            <p className="text-slate-500">
+              No hay asistencias registradas.
+            </p>
+          )}
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead className="bg-slate-100">
+                <tr>
+                  <th className="p-3">Fecha</th>
+                  <th className="p-3">Clase</th>
+                  <th className="p-3">Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                {historial.map((item, index) => (
+                  <tr key={index} className="border-b">
+                    <td className="p-3">
+                      {item.fecha.split("T")[0]}
+                    </td>
+                    <td className="p-3">{item.clase}</td>
+                    <td className="p-3 capitalize">
+                      {item.estado}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
       )}
-
-      {error && <p className="text-red-600">{error}</p>}
-    </div>
+    </section>
   );
 }
-

@@ -1,3 +1,4 @@
+
 // backend/src/app.js
 
 import "dotenv/config";
@@ -7,19 +8,27 @@ import rateLimit from "express-rate-limit";
 
 import pool from "./config/db.js";
 
-// Autenticacion global
+// Autenticación global
 import authRoutes from "./modules/auth/routes/auth.routes.js";
 
-// Modulos ECV
+// Módulos ECV
 import alumnosRoutes from "./modules/iglesia/ministerio-infantil/ecv/routes/alumnos.routes.js";
+import edicionesRoutes from "./modules/iglesia/ministerio-infantil/ecv/routes/ediciones.routes.js";
 import clasesRoutes from "./modules/iglesia/ministerio-infantil/ecv/routes/clases.routes.js";
 import usuarioRoutes from "./modules/iglesia/ministerio-infantil/ecv/routes/usuario.routes.js";
 import asistenciasAdminRoutes from "./modules/iglesia/ministerio-infantil/ecv/routes/asistenciasAdmin.routes.js";
+import finanzasRoutes from "./modules/iglesia/ministerio-infantil/ecv/routes/finanzas.routes.js";
+import perfilRoutes from "./modules/iglesia/ministerio-infantil/ecv/routes/perfil.routes.js";
+import notificacionesRoutes from "./modules/iglesia/ministerio-infantil/ecv/routes/notificaciones.routes.js";
 
 // Middlewares
 import { errorMiddleware } from "./middlewares/error.middleware.js";
 
 const app = express();
+
+if (process.env.NODE_ENV === "production") {
+  app.set("trust proxy", 1);
+}
 
 app.use(express.json());
 
@@ -41,7 +50,7 @@ app.use(
   })
 );
 
-// Limite de intentos de inicio de sesion
+// Límite de intentos de inicio de sesión
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
@@ -50,7 +59,7 @@ const loginLimiter = rateLimit({
 
 app.use("/auth/login", loginLimiter);
 
-// Autenticacion
+// Autenticación
 app.use("/auth", authRoutes);
 
 // Rutas ECV
@@ -60,8 +69,12 @@ app.use(`${ecv}/alumnos`, alumnosRoutes);
 app.use(`${ecv}/clases`, clasesRoutes);
 app.use(`${ecv}/usuarios`, usuarioRoutes);
 app.use(`${ecv}/admin/asistencias`, asistenciasAdminRoutes);
+app.use(`${ecv}/ediciones`, edicionesRoutes);
+app.use(`${ecv}/finanzas`, finanzasRoutes);
+app.use(`${ecv}/perfil`, perfilRoutes);
+app.use(`${ecv}/notificaciones`, notificacionesRoutes);
 
-// Comprobar conexion
+// Comprobar conexión
 app.get("/", async (req, res) => {
   try {
     await pool.query("SELECT 1");
@@ -71,10 +84,10 @@ app.get("/", async (req, res) => {
       database: "Conectada",
     });
   } catch (error) {
-    console.error("Error de base de datos:", error.message);
+    console.error("Error de conexión:", error.code || "SIN_CODIGO");
 
     res.status(500).json({
-      error: "Error de conexion",
+      error: "Error de conexión",
     });
   }
 });
@@ -85,5 +98,5 @@ app.use(errorMiddleware);
 const PORT = process.env.PORT || 4000;
 
 app.listen(PORT, () => {
-  console.log(`Servidor ejecutandose en puerto ${PORT}`);
+  console.log(`Servidor ejecutándose en puerto ${PORT}`);
 });

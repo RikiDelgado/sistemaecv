@@ -228,6 +228,31 @@ async function crearAlumno(req, res, manual = false) {
       : null;
 
     const alumno = await transaccion(async (client) => {
+
+      // VERIFICAR EDICION ACTIVA E INSCRIPCIONES ABIERTAS
+      // Solo aplica a las inscripciones publicas.
+      if (!manual) {
+        const edicion = await client.query(`
+          SELECT id, inscripciones_abiertas
+          FROM ediciones
+          WHERE activa = TRUE
+          ORDER BY anio DESC, id DESC
+          LIMIT 1
+          FOR SHARE
+        `);
+
+        if (
+          !edicion.rowCount ||
+          !edicion.rows[0].inscripciones_abiertas
+        ) {
+          throw errorPeticion(
+            "Las inscripciones están cerradas",
+            403,
+            "INSCRIPCIONES_CERRADAS"
+          );
+        }
+      }
+
       await validarClase(client, claseId);
 
       const result = await client.query(`
