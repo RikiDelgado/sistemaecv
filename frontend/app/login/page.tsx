@@ -1,9 +1,10 @@
-﻿//frontend/app/login/page.tsx
+//frontend/app/login/page.tsx
 "use client";
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch } from "@/lib/api";
+import { normalizarCorreoECV } from "@/lib/credenciales";
 import toast, { Toaster } from "react-hot-toast";
 
 import {
@@ -35,8 +36,10 @@ export default function LoginPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
 
-    if (!email || !password) {
-      toast.error("Completá todos los campos");
+    const correo = normalizarCorreoECV(email);
+
+    if (!correo || !password) {
+      toast.error("Ingresá un usuario válido y tu contraseña");
       return;
     }
 
@@ -45,7 +48,7 @@ export default function LoginPage() {
     try {
       const data = await apiFetch("/auth/login", {
         method: "POST",
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email: correo, password }),
       });
 
       localStorage.setItem("token", data.token);
@@ -55,7 +58,7 @@ export default function LoginPage() {
       );
 
       if (remember) {
-        localStorage.setItem("rememberEmail", email);
+        localStorage.setItem("rememberEmail", correo);
       } else {
         localStorage.removeItem("rememberEmail");
       }
@@ -112,7 +115,7 @@ export default function LoginPage() {
               htmlFor="email"
               className="text-sm font-medium block mb-2"
             >
-              Correo electrónico
+              Usuario o correo electrónico
             </label>
 
             <div className="relative">
@@ -124,14 +127,26 @@ export default function LoginPage() {
 
               <input
                 id="email"
-                type="email"
+                type="text"
+                inputMode="email"
+                autoCapitalize="none"
+                spellCheck={false}
                 autoComplete="username"
                 required
-                placeholder="correo@ejemplo.com"
-                className="w-full border border-slate-300 rounded-xl pl-10 pr-3 py-3 focus:ring-2 focus:ring-blue-500 outline-none text-sm"
+                maxLength={254}
+                placeholder="usuario"
+                className={`w-full border border-slate-300 rounded-xl pl-10 py-3 focus:ring-2 focus:ring-blue-500 outline-none text-sm ${
+                  email.includes("@") ? "pr-3" : "pr-24"
+                }`}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
+
+              {!email.includes("@") && (
+                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-500">
+                  @ecv.com
+                </span>
+              )}
 
             </div>
 
