@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import Link from "next/link";
+import { costoECV } from "@/lib/costoECV";
 
 import {
   Droplets,
@@ -30,6 +31,7 @@ interface Edicion {
   fecha_fin: string | null;
   portada_url: string | null;
   inscripciones_abiertas: boolean;
+  costo_inscripcion?: string | null;
 }
 
 const inicial = {
@@ -242,6 +244,12 @@ export default function InscripcionECV() {
             {edicion?.anio || ""}
           </p>
 
+          {edicion && <p className="mt-3 text-sm font-semibold">{costoECV(edicion.costo_inscripcion)}</p>}
+          {edicion?.fecha_inicio && edicion?.fecha_fin && (
+            <p className="mt-2 text-sm text-cyan-100">
+              {edicion.fecha_inicio.split("T")[0].split("-").reverse().join("/")} al {edicion.fecha_fin.split("T")[0].split("-").reverse().join("/")}
+            </p>
+          )}
           {edicion?.lugar && (
             <p className="text-sm mt-3 text-cyan-100">
               {edicion.lugar}

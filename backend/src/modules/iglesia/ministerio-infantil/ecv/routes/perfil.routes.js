@@ -165,6 +165,7 @@ router.put("/password", async (req, res) => {
     const actualizado = await pool.query(`
       UPDATE usuarios
       SET password = $1,
+          sesion_version = sesion_version + 1,
           cambiar_password = FALSE,
           updated_at = CURRENT_TIMESTAMP
       WHERE id = $2

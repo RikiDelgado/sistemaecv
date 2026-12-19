@@ -29,7 +29,9 @@ export default async function authMiddleware(req, res, next) {
       !decoded ||
       typeof decoded !== "object" ||
       !Number.isSafeInteger(decoded.id) ||
-      decoded.id <= 0
+      decoded.id <= 0 ||
+      typeof decoded.sv !== "string" ||
+      !/^\d{1,19}$/.test(decoded.sv)
     ) {
       return res.status(401).json({
         error: "Sesión inválida",
@@ -47,7 +49,9 @@ export default async function authMiddleware(req, res, next) {
       SELECT
         id,
         nombre,
+        apellido,
         rol,
+        sesion_version::text AS sesion_version,
         activo,
         eliminado,
         clase_id,
@@ -75,6 +79,13 @@ export default async function authMiddleware(req, res, next) {
     ) {
       return res.status(403).json({
         error: "Rol sin permisos",
+      });
+    }
+
+    if (usuario.sesion_version !== decoded.sv) {
+      return res.status(401).json({
+        codigo: "SESION_REVOCADA",
+        error: "Tu sesión se cerró porque hubo un nuevo inicio de sesión o un cambio de seguridad.",
       });
     }
 

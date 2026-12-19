@@ -12,3 +12,47 @@ body {
 button:disabled {
   cursor: not-allowed;
 }
+/* Tema exclusivo del panel de superadministración. Los demás roles y la
+   página pública conservan su apariencia. Se reutilizan las utilidades
+   existentes hasta que todos los módulos migren a componentes de diseño. */
+.ecv-terminal {
+  --ecv-bg: #0b1120;
+  --ecv-panel: #111827;
+  --ecv-subtle: #182436;
+  --ecv-border: #334155;
+  --ecv-text: #e2e8f0;
+  --ecv-muted: #a7b5c8;
+  background-color: var(--ecv-bg);
+  color: var(--ecv-text);
+  color-scheme: dark;
+}
+.ecv-terminal main { background-color: var(--ecv-bg); color: var(--ecv-text); }
+.ecv-terminal .bg-\[\#142b48\] { background-color: #161b22; }
+.ecv-terminal :is(.bg-white, .bg-slate-50, .bg-slate-100, .bg-gray-100, .bg-gray-50, .bg-\[\#EED9C4\], .bg-\[\#F3E1C7\], .bg-\[\#f1ddbf\]) { background-color: var(--ecv-panel); }
+.ecv-terminal :is(.bg-slate-200, .bg-gray-300, .bg-blue-50, .bg-blue-100, .bg-blue-200, .bg-sky-100, .bg-indigo-100, .bg-purple-50, .bg-purple-100, .bg-violet-100, .bg-teal-100) { background-color: var(--ecv-subtle); }
+.ecv-terminal :is(.bg-red-50, .bg-red-100) { background-color: #3b1f2a; }
+.ecv-terminal :is(.bg-green-50, .bg-green-100, .bg-emerald-50, .bg-emerald-100) { background-color: #12342c; }
+.ecv-terminal :is(.bg-amber-50, .bg-amber-100) { background-color: #392c17; }
+.ecv-terminal :is(.border, .border-b, .border-t, .border-slate-100, .border-slate-200, .border-slate-300, .border-blue-200, .border-blue-300, .border-amber-200, .border-green-200, .border-red-200) { border-color: var(--ecv-border); }
+.ecv-terminal .divide-slate-100 > :not([hidden]) ~ :not([hidden]), .ecv-terminal .divide-y > :not([hidden]) ~ :not([hidden]) { border-color: var(--ecv-border); }
+.ecv-terminal :is(.text-slate-900, .text-slate-800, .text-slate-700, .text-\[\#142b48\], .text-\[\#4B2E1E\], .text-\[\#6B3E26\]) { color: var(--ecv-text); }
+.ecv-terminal :is(.text-slate-600, .text-slate-500, .text-gray-600) { color: var(--ecv-muted); }
+.ecv-terminal :is(.text-blue-600, .text-blue-700, .text-blue-800, .text-blue-900, .text-sky-600, .text-indigo-600) { color: #93c5fd; }
+.ecv-terminal :is(.text-green-700, .text-green-800, .text-emerald-600, .text-emerald-700, .text-emerald-800, .text-teal-600) { color: #6ee7b7; }
+.ecv-terminal :is(.text-purple-600, .text-purple-700, .text-violet-700) { color: #c4b5fd; }
+.ecv-terminal :is(.text-red-600, .text-red-700) { color: #fca5a5; }
+.ecv-terminal :is(.text-amber-700, .text-amber-800) { color: #fcd34d; }
+.ecv-terminal .from-blue-100 { --tw-gradient-from: #17243a var(--tw-gradient-from-position); --tw-gradient-to: rgb(23 36 58 / 0) var(--tw-gradient-to-position); --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to); }
+.ecv-terminal .to-sky-50 { --tw-gradient-to: #111827 var(--tw-gradient-to-position); }
+.ecv-terminal :is(.hover\:bg-white, .hover\:bg-slate-50, .hover\:bg-slate-100, .hover\:bg-slate-200, .hover\:bg-blue-50, .hover\:bg-blue-100):hover { background-color: #24344b; }
+.ecv-terminal :is(.hover\:bg-red-50, .hover\:bg-red-100):hover { background-color: #522332; }
+.ecv-terminal :is(.hover\:text-slate-800, .hover\:text-blue-900, .hover\:text-blue-700):hover { color: #bfdbfe; }
+.ecv-terminal :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  color: var(--ecv-text);
+  background-color: #0d1525;
+  border-color: var(--ecv-border);
+}
+.ecv-terminal :is(input, textarea)::placeholder { color: #94a3b8; }
+.ecv-terminal :is(input, select, textarea, button, a):focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+.ecv-terminal select option { color: var(--ecv-text); background: var(--ecv-panel); }
+.ecv-terminal .ecv-consola-comando input { background: transparent; font-family: var(--font-geist-mono), monospace; }

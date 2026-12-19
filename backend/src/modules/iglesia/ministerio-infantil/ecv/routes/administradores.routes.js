@@ -192,6 +192,7 @@ router.patch("/:id/estado", async (req, res) => {
     const resultado = await pool.query(`
       UPDATE usuarios
       SET activo = $1,
+          sesion_version = sesion_version + 1,
           updated_at = CURRENT_TIMESTAMP
       WHERE id = $2
         AND rol = 'admin'

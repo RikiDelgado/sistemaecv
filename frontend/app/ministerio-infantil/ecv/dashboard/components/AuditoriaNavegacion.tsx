@@ -16,6 +16,7 @@ const modulos: Record<string, string> = {
   asistencias: "asistencias",
   finanzas: "finanzas",
   perfil: "perfil",
+  configuracion: "inscripciones",
   administradores: "administradores",
 };
 

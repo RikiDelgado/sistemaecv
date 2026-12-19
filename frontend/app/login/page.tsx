@@ -25,6 +25,11 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
+    const aviso = sessionStorage.getItem("avisoSesion");
+    if (aviso) {
+      sessionStorage.removeItem("avisoSesion");
+      toast.error(aviso);
+    }
     const saved = localStorage.getItem("rememberEmail");
 
     if (saved) {
