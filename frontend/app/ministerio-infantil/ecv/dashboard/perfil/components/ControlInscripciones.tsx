@@ -124,6 +124,9 @@ export default function ControlInscripciones({
 
       </div>
 
+      <Link href={`${BASE}/dashboard/configuracion`} className="block text-sm font-semibold text-blue-700 hover:underline">
+        Configurar fechas, lugar y costo de inscripción
+      </Link>
       <p className="text-sm text-slate-600">
         {abiertas
           ? "Las familias pueden completar el formulario público de inscripción."

@@ -23,11 +23,20 @@ import {
   Terminal,
   Activity,
   ExternalLink,
+  Settings,
 } from "lucide-react";
 
 const base = "/ministerio-infantil/ecv/dashboard";
 
 const modulos = [
+  {
+    titulo: "Configuración ECV",
+    descripcion: "Definir las fechas, el lugar y el costo de inscripción.",
+    icono: Settings,
+    ruta: `${base}/configuracion`,
+    color: "bg-blue-100 text-blue-700",
+    activo: true,
+  },
   {
     titulo: "Profesores",
     descripcion: "Administrar docentes y sus asignaciones.",

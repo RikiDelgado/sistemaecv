@@ -73,12 +73,12 @@ export default function Notificaciones() {
 
   useEffect(() => {
     cargar();
-
     const intervalo = setInterval(cargar, 60000);
-
+    window.addEventListener("ecv-notificaciones-cambio", cargar);
     return () => {
       solicitud.current++;
       clearInterval(intervalo);
+      window.removeEventListener("ecv-notificaciones-cambio", cargar);
     };
   }, [cargar]);
 
@@ -93,13 +93,14 @@ export default function Notificaciones() {
 
     try {
       for (let i = 0; i < ids.length; i += 100) {
-      await apiFetch(`${API}/leer`, {
-        method: "PATCH",
-        body: JSON.stringify({
-          ids: ids.slice(i, i + 100),
-    }),
-  });
-}
+        await apiFetch(`${API}/leer`, {
+          method: "PATCH",
+          body: JSON.stringify({
+            ids: ids.slice(i, i + 100),
+            origen: ruta ? "apertura" : "masiva",
+          }),
+        });
+      }
 
       solicitud.current++;
 
@@ -113,7 +114,11 @@ export default function Notificaciones() {
 
       if (ruta) {
         setAbierto(false);
-        router.push(ruta);
+        if (ruta.startsWith("/ministerio-infantil/ecv/dashboard/perfil?tab=calendario&")) {
+          window.location.assign(ruta);
+        } else {
+          router.push(ruta);
+        }
       } else {
         await cargar();
       }

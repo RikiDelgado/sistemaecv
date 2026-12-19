@@ -60,6 +60,7 @@ router.get(
   async (req, res) => {
     try {
       const antes = req.query.antes ?? null;
+      const archivo = req.query.archivo === "1";
 
       if (
         antes !== null &&
@@ -83,18 +84,22 @@ router.get(
           a.metodo,
           a.estado_http,
           a.fecha,
+          a.aviso_id,
+          a.archivada_en,
+          a.cantidad,
           u.nombre,
           u.apellido
         FROM ecv_auditoria a
         LEFT JOIN usuarios u
           ON u.id = a.usuario_id
-        WHERE (
+        WHERE (a.archivada_en IS NOT NULL) = $2::boolean
+          AND (
           $1::bigint IS NULL
           OR a.id < $1::bigint
         )
         ORDER BY a.id DESC
         LIMIT 101
-      `, [antes]);
+      `, [antes, archivo]);
 
       const eventos = resultado.rows.slice(0, 100);
 
@@ -117,5 +122,29 @@ router.get(
     }
   }
 );
+
+// Archivo lógico y reversible en consulta. No se borran evidencias.
+router.post("/archivar", roleMiddleware(["superadmin"]), async (req, res) => {
+  if (req.body?.confirmacion !== "ARCHIVAR") {
+    return res.status(400).json({ error: "Confirmación requerida" });
+  }
+  try {
+    const resultado = await pool.query(`
+      WITH movidos AS (
+        UPDATE ecv_auditoria SET archivada_en = CURRENT_TIMESTAMP
+        WHERE archivada_en IS NULL
+        RETURNING id
+      ), total AS (SELECT count(*)::integer AS cantidad FROM movidos)
+      INSERT INTO ecv_auditoria
+        (usuario_id, rol, modulo, accion, metodo, estado_http, cantidad)
+      SELECT $1, $2, 'auditoria', 'archivo', 'POST', 200, cantidad FROM total
+      RETURNING cantidad
+    `, [req.user.id, req.user.rol]);
+    res.json({ cantidad: resultado.rows[0].cantidad });
+  } catch (error) {
+    console.error("ERROR_ARCHIVAR_AUDITORIA", error?.code || "ERROR_INTERNO");
+    res.status(500).json({ error: "No se pudo archivar la auditoría" });
+  }
+});
 
 export default router;

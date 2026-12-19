@@ -1,11 +1,13 @@
 // frontend/app/ministerio-infantil/ecv/page.tsx
 import Image from "next/image";
 import Link from "next/link";
+import { costoECV } from "@/lib/costoECV";
 import type { Metadata } from "next";
 
 import {
   Droplets,
   CalendarDays,
+  Wallet,
   MapPin,
   Users,
   BookOpen,
@@ -35,6 +37,7 @@ interface Edicion {
   lugar: string | null;
   portada_url: string | null;
   inscripciones_abiertas: boolean;
+  costo_inscripcion?: string | null;
 }
 
 /* =========================================
@@ -340,7 +343,7 @@ export default async function Home() {
           Información del evento
         </h2>
 
-        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
 
           <article className="bg-white border border-sky-100 rounded-2xl p-7 text-center shadow-sm">
 
@@ -393,6 +396,11 @@ export default async function Home() {
 
           </article>
 
+          <article className="bg-white border border-sky-100 rounded-2xl p-7 text-center shadow-sm">
+            <Wallet size={35} className="mx-auto text-blue-600 mb-4" />
+            <h3 className="font-bold text-lg">Costo de inscripción</h3>
+            <p className="mt-3 text-slate-600">{costoECV(edicion?.costo_inscripcion)}</p>
+          </article>
         </div>
 
       </section>

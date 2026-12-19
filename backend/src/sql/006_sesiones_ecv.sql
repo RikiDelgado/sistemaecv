@@ -1,0 +1,4 @@
+BEGIN;
+ALTER TABLE public.usuarios
+    ADD COLUMN IF NOT EXISTS sesion_version BIGINT NOT NULL DEFAULT 0;
+COMMIT;

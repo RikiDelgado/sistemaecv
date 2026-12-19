@@ -33,10 +33,15 @@ type Evento = {
   metodo: string | null;
   estado_http: number | null;
   fecha: string;
+  aviso_id?: number | null;
+  cantidad?: number | null;
 };
 
 const acciones: Record<string, string> = {
   inicio_sesion: "Inicio de sesión",
+  cierre_sesion: "Cierre de sesión",
+  lectura_aviso: "Lectura confirmada de aviso",
+  archivo: "Archivo de auditoría",
   navegacion: "Ingreso a módulo",
   consulta: "Consulta",
   creacion: "Solicitud de creación",
@@ -59,6 +64,7 @@ export default function ConsolaAuditoria() {
     useState<string | null>(null);
 
   const [cargando, setCargando] = useState(false);
+  const [enArchivo, setEnArchivo] = useState(false);
   const [error, setError] = useState("");
   const [busqueda, setBusqueda] = useState("");
   const [comando, setComando] = useState("");
@@ -68,14 +74,15 @@ export default function ConsolaAuditoria() {
   );
 
   const cargar = useCallback(
-    async (antes?: string) => {
+    async (antes?: string, archivo = false) => {
       setCargando(true);
       setError("");
 
       try {
-        const ruta = antes
-          ? `${API}?antes=${encodeURIComponent(antes)}`
-          : API;
+        const parametros = new URLSearchParams();
+        if (antes) parametros.set("antes", antes);
+        if (archivo) parametros.set("archivo", "1");
+        const ruta = `${API}?${parametros.toString()}`;
 
         const data = await apiFetch(ruta);
 
@@ -99,9 +106,8 @@ export default function ConsolaAuditoria() {
           return [...anteriores, ...nuevos];
         });
 
-        setSiguiente(
-          data.siguiente ?? null
-        );
+        setSiguiente(data.siguiente ?? null);
+        setEnArchivo(archivo);
 
       } catch (err) {
         setError(
@@ -120,7 +126,7 @@ export default function ConsolaAuditoria() {
     cargar();
   }, [cargar]);
 
-  function ejecutarComando(
+  async function ejecutarComando(
     e: FormEvent<HTMLFormElement>
   ) {
     e.preventDefault();
@@ -134,13 +140,15 @@ export default function ConsolaAuditoria() {
     setComando("");
 
     switch (entrada) {
+      case "help":
       case "ayuda":
         setSalida(
-          "Comandos: ayuda | actividad | actualizar | admin | docente | superadmin | todos | limpiar"
+          "Comandos: ayuda | historial | actualizar | admin | docente | superadmin | todos | clear / cls / limpiar | archivo | archivar"
         );
         break;
 
       case "actividad":
+      case "historial":
       case "actualizar":
         setBusqueda("");
         setSalida("Consultando actividad reciente...");
@@ -158,12 +166,36 @@ export default function ConsolaAuditoria() {
 
       case "todos":
         setBusqueda("");
-        setSalida("Mostrando todos los registros cargados.");
+        setSalida("Consultando registros activos...");
+        void cargar();
         break;
 
+      case "clear":
+      case "cls":
       case "limpiar":
+        limpiarVista();
+        break;
+
+      case "archivo":
         setBusqueda("");
-        setSalida("");
+        setSalida("Consultando registros archivados...");
+        void cargar(undefined, true);
+        break;
+
+      case "archivar":
+        if (!window.confirm("¿Archivar todos los registros activos? Seguirán disponibles con el comando archivo. No se borrarán datos.")) break;
+        setCargando(true);
+        try {
+          const r = await apiFetch(`${API}/archivar`, {
+            method: "POST",
+            body: JSON.stringify({ confirmacion: "ARCHIVAR" }),
+          });
+          setBusqueda("");
+          await cargar();
+          setSalida(`${r.cantidad} registros archivados. Usá archivo para consultarlos.`);
+        } catch (err) {
+          setError(err instanceof Error ? err.message : "No se pudo archivar");
+        } finally { setCargando(false); }
         break;
 
       default:
@@ -171,6 +203,15 @@ export default function ConsolaAuditoria() {
           "Comando desconocido. Escribí ayuda."
         );
     }
+  }
+
+  function limpiarVista() {
+    setEventos([]);
+    setSiguiente(null);
+    setBusqueda("");
+    setError("");
+    setComando("");
+    setSalida("Pantalla limpia. Escribí historial para recuperar registros.");
   }
 
   const termino = busqueda.trim().toLowerCase();
@@ -219,7 +260,7 @@ export default function ConsolaAuditoria() {
             </h2>
 
             <p className="mt-1 text-xs text-slate-400">
-              Consola de supervisión
+              {enArchivo ? "Historial archivado" : "Actividad reciente"}
             </p>
 
           </div>
@@ -293,7 +334,7 @@ export default function ConsolaAuditoria() {
           <button
             type="button"
             disabled={cargando}
-            onClick={() => cargar()}
+            onClick={() => cargar(undefined, enArchivo)}
             className="flex items-center gap-2 rounded-lg border border-slate-700 bg-[#161b22] px-4 text-sm hover:bg-slate-800 disabled:opacity-50"
           >
 
@@ -306,6 +347,10 @@ export default function ConsolaAuditoria() {
 
             Actualizar
 
+          </button>
+          <button type="button" disabled={cargando} onClick={limpiarVista}
+            className="rounded-lg border border-slate-700 px-4 py-2 text-sm hover:bg-slate-800 disabled:opacity-50">
+            Limpiar pantalla
           </button>
 
         </div>
@@ -385,6 +430,8 @@ export default function ConsolaAuditoria() {
                     {evento.modulo}
                   </span>
 
+                  {evento.aviso_id != null && <span>Aviso #{evento.aviso_id}</span>}
+                  {evento.cantidad != null && <span>{evento.cantidad} registros</span>}
                   {evento.metodo && (
                     <span className="text-slate-400">
                       {evento.metodo}
@@ -422,7 +469,7 @@ export default function ConsolaAuditoria() {
           <button
             type="button"
             disabled={cargando}
-            onClick={() => cargar(siguiente)}
+            onClick={() => cargar(siguiente, enArchivo)}
             className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-700 p-3 text-xs hover:bg-slate-800 disabled:opacity-50"
           >
 
@@ -437,7 +484,7 @@ export default function ConsolaAuditoria() {
         {/* CONSOLA DE COMANDOS LIMITADOS */}
         <form
           onSubmit={ejecutarComando}
-          className="space-y-3 rounded-lg border border-slate-700 bg-[#010409] p-4"
+          className="ecv-consola-comando space-y-3 rounded-lg border border-slate-700 bg-[#010409] p-4"
         >
 
           <div className="flex flex-wrap items-center gap-2">

@@ -18,6 +18,7 @@ export const MODULOS_AUDITORIA = [
 
 const ACCIONES = [
   "inicio_sesion",
+  "cierre_sesion",
   "navegacion",
   "consulta",
   "creacion",

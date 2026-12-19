@@ -48,7 +48,9 @@ export default function auditoriaMiddleware(
       req.method === "GET" &&
       segmento === "/notificaciones"
     ) ||
-    segmento === "/auditoria/navegacion"
+    segmento === "/auditoria/navegacion" ||
+    segmento === "/auditoria/archivar" ||
+    (req.method === "GET" && segmento === "/auditoria")
   ) {
     return next();
   }

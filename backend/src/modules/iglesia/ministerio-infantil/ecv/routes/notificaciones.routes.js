@@ -119,6 +119,7 @@ async function generarNotificaciones(usuario) {
       titulo,
       descripcion,
       TO_CHAR(fecha, 'DD/MM/YYYY') AS fecha,
+      TO_CHAR(fecha, 'YYYY-MM-DD') AS fecha_iso,
       TO_CHAR(hora, 'HH24:MI') AS hora
     FROM ecv_calendario_avisos
     WHERE edicion_id = (
@@ -128,6 +129,7 @@ async function generarNotificaciones(usuario) {
       ORDER BY anio DESC, id DESC
       LIMIT 1
     )
+    AND creado_por IS DISTINCT FROM $2::integer
     AND (
       audiencia = 'todos'
       OR (
@@ -140,7 +142,7 @@ async function generarNotificaciones(usuario) {
       )
     )
     ORDER BY created_at DESC, id DESC
-  `, [esAdmin]);
+  `, [esAdmin, usuario.id]);
 
   for (const aviso of avisosCalendario.rows) {
     notificaciones.push({
@@ -153,7 +155,7 @@ async function generarNotificaciones(usuario) {
         aviso.descripcion,
       ].filter(Boolean).join(" · "),
       tipo: "info",
-      ruta: `${BASE}/perfil?tab=calendario`,
+      ruta: `${BASE}/perfil?tab=calendario&fecha=${aviso.fecha_iso}&aviso=${aviso.id}`,
     });
   }
 
@@ -203,7 +205,10 @@ router.get("/", async (req, res) => {
 // MARCAR NOTIFICACIONES COMO LEÍDAS
 router.patch("/leer", async (req, res) => {
   try {
-    const { ids } = req.body ?? {};
+    const { ids, origen = "confirmacion" } = req.body ?? {};
+    if (!["apertura", "confirmacion", "masiva"].includes(origen)) {
+      return res.status(400).json({ error: "Origen de lectura inválido" });
+    }
 
     if (
       !Array.isArray(ids) ||
@@ -235,32 +240,46 @@ router.patch("/leer", async (req, res) => {
 
     if (validas.length > 0) {
       await pool.query(`
+        WITH nuevas AS (
         INSERT INTO ecv_notificaciones_lecturas (
           usuario_id,
           clave,
           notificacion_id,
-          leida_en
+          leida_en,
+          origen_lectura
         )
         SELECT
           $1,
           datos.clave,
           datos.notificacion_id,
-          CURRENT_TIMESTAMP
+          CURRENT_TIMESTAMP,
+          $4::text
         FROM unnest(
           $2::text[],
           $3::text[]
         ) AS datos(clave, notificacion_id)
-
+        WHERE TRUE
         ON CONFLICT (usuario_id, clave)
         DO UPDATE SET
           notificacion_id = EXCLUDED.notificacion_id,
-          leida_en = CURRENT_TIMESTAMP
+          leida_en = CURRENT_TIMESTAMP,
+          origen_lectura = EXCLUDED.origen_lectura
         WHERE ecv_notificaciones_lecturas.notificacion_id
           IS DISTINCT FROM EXCLUDED.notificacion_id
+        RETURNING notificacion_id
+        )
+        INSERT INTO ecv_auditoria
+          (usuario_id, rol, modulo, accion, metodo, estado_http, aviso_id)
+        SELECT $1, $5, 'notificaciones', 'lectura_aviso', 'PATCH', 200,
+               split_part(notificacion_id, ':', 2)::integer
+        FROM nuevas
+        WHERE notificacion_id ~ '^calendario:[0-9]+$'
       `, [
         req.user.id,
         validas.map((aviso) => aviso.clave),
         validas.map((aviso) => aviso.id),
+        origen,
+        req.user.rol,
       ]);
     }
 

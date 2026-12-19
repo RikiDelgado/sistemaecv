@@ -4,7 +4,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, cerrarSesionLocal } from "@/lib/api";
 import { useAuth } from "@/lib/useAuth";
 import ControlInscripciones from "./components/ControlInscripciones";
 import CalendarioInstitucional from "./components/CalendarioInstitucional";
@@ -284,9 +284,7 @@ export default function PerfilPage() {
           : anterior
       );
 
-      setMensaje(
-        "Contraseña actualizada correctamente."
-      );
+      cerrarSesionLocal("Contraseña actualizada. Ingresá nuevamente.");
 
     } catch (err) {
       setError(

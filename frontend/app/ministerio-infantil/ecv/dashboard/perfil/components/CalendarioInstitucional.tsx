@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 
 import { apiFetch } from "@/lib/api";
+import { useAuth } from "@/lib/useAuth";
 
 const API = "/ministerio-infantil/ecv/perfil/avisos";
 
@@ -37,6 +38,9 @@ type Aviso = {
   fecha: string;
   hora: string | null;
   audiencia: Audiencia;
+  es_autor: boolean;
+  es_destinatario: boolean;
+  leida_en: string | null;
 };
 
 type Actividad = {
@@ -76,6 +80,43 @@ export default function CalendarioInstitucional({
   esAdministrador,
   actividades,
 }: Props) {
+  const usuario = useAuth();
+  const [seguimiento, setSeguimiento] = useState<{
+    id: number; titulo: string; personas: {
+      id: number; nombre: string; apellido: string | null; rol: string;
+      destinatario_actual: boolean; leida_en: string | null; origen_lectura: string | null;
+    }[];
+  } | null>(null);
+  const [consultando, setConsultando] = useState(false);
+
+  async function verLecturas(id: number) {
+    setConsultando(true);
+    setError("");
+    setSeguimiento(null);
+    try {
+      const data = await apiFetch(`${API}/${id}/lecturas`);
+      if (!Array.isArray(data?.personas)) throw new Error("Respuesta inválida");
+      setSeguimiento({ id, ...data });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudieron consultar las lecturas");
+    } finally { setConsultando(false); }
+  }
+
+  async function confirmarLectura(id: number) {
+    setConsultando(true);
+    setError("");
+    try {
+      const data = await apiFetch("/ministerio-infantil/ecv/notificaciones/leer", {
+        method: "PATCH", body: JSON.stringify({ ids: [`calendario:${id}`], origen: "confirmacion" }),
+      });
+      if (!data?.cantidad) throw new Error("El aviso ya no está disponible");
+      await cargarAvisos();
+      window.dispatchEvent(new Event("ecv-notificaciones-cambio"));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo confirmar la lectura");
+    } finally { setConsultando(false); }
+  }
+
   const [mes, setMes] = useState(() => {
     const hoy = new Date();
 
@@ -128,6 +169,15 @@ export default function CalendarioInstitucional({
     } finally {
       setCargando(false);
     }
+  }, []);
+
+  useEffect(() => {
+    const fecha = new URLSearchParams(window.location.search).get("fecha");
+    if (!fecha || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return;
+    const dia = new Date(fecha + "T00:00:00");
+    if (Number.isNaN(dia.getTime()) || fechaISO(dia) !== fecha) return;
+    setMes(new Date(dia.getFullYear(), dia.getMonth(), 1));
+    setSeleccionada(fecha);
   }, []);
 
   useEffect(() => {
@@ -559,7 +609,49 @@ export default function CalendarioInstitucional({
                   {audiencias[aviso.audiencia]}
                 </span>
 
+                <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+                {aviso.es_autor && <span className="text-slate-500">Publicado por vos</span>}
+                {aviso.es_destinatario && (
+                  aviso.leida_en
+                    ? <span className="text-green-700">Lectura confirmada</span>
+                    : <button type="button" disabled={consultando} onClick={() => confirmarLectura(aviso.id)}
+                        className="rounded-lg border border-blue-200 px-3 py-2 text-blue-700">
+                        Confirmar lectura
+                      </button>
+                )}
+                {usuario?.rol === "superadmin" && (
+                  <button type="button" disabled={consultando} onClick={() => verLecturas(aviso.id)}
+                    className="rounded-lg border border-blue-200 px-3 py-2 text-blue-700">
+                    Ver lecturas
+                  </button>
+                )}
               </div>
+              {seguimiento?.id === aviso.id && (
+                <div className="mt-4 rounded-lg border border-slate-200 bg-white p-3 text-sm">
+                  <div className="flex flex-wrap justify-between gap-2">
+                    <strong>Seguimiento de lecturas</strong>
+                    <button type="button" onClick={() => setSeguimiento(null)} className="text-blue-700">Cerrar</button>
+                  </div>
+                  <p className="my-2 text-xs text-slate-500">
+                    {seguimiento.personas.filter(p => p.destinatario_actual && p.leida_en).length} /
+                    {seguimiento.personas.filter(p => p.destinatario_actual).length} destinatarios actuales confirmaron lectura.
+                    También se muestran lectores históricos. La confirmación no demuestra que hayan comprendido el aviso.
+                  </p>
+                  <ul className="max-h-64 space-y-2 overflow-auto">
+                    {seguimiento.personas.map(p => (
+                      <li key={p.id} className="border-b border-slate-200 pb-2">
+                        <strong>{p.nombre} {p.apellido}</strong> · {p.rol}{!p.destinatario_actual && " (histórico)"}
+                        <p className="text-xs text-slate-500">
+                          {p.leida_en ? new Date(p.leida_en).toLocaleString("es-AR", {timeZone: "America/Argentina/Buenos_Aires"}) + " · " +
+                            ({apertura: "Abrió desde notificaciones", masiva: "Marcó todos como leídos", confirmacion: "Confirmó lectura"}[p.origen_lectura as "apertura"|"masiva"|"confirmacion"] || "Lectura registrada anteriormente") : "Pendiente"}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+            </div>
 
             </div>
 
