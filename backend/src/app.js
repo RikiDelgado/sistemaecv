@@ -1,4 +1,3 @@
-
 // backend/src/app.js
 
 import "dotenv/config";
@@ -20,9 +19,13 @@ import asistenciasAdminRoutes from "./modules/iglesia/ministerio-infantil/ecv/ro
 import finanzasRoutes from "./modules/iglesia/ministerio-infantil/ecv/routes/finanzas.routes.js";
 import perfilRoutes from "./modules/iglesia/ministerio-infantil/ecv/routes/perfil.routes.js";
 import notificacionesRoutes from "./modules/iglesia/ministerio-infantil/ecv/routes/notificaciones.routes.js";
+import administradoresRoutes from "./modules/iglesia/ministerio-infantil/ecv/routes/administradores.routes.js";
+
+import auditoriaRoutes from "./modules/iglesia/ministerio-infantil/ecv/routes/auditoria.routes.js";
 
 // Middlewares
 import { errorMiddleware } from "./middlewares/error.middleware.js";
+import auditoriaMiddleware from "./middlewares/auditoria.middleware.js";
 
 const app = express();
 
@@ -60,6 +63,7 @@ const loginLimiter = rateLimit({
 app.use("/auth/login", loginLimiter);
 
 // Autenticación
+app.use(auditoriaMiddleware);
 app.use("/auth", authRoutes);
 
 // Rutas ECV
@@ -73,6 +77,8 @@ app.use(`${ecv}/ediciones`, edicionesRoutes);
 app.use(`${ecv}/finanzas`, finanzasRoutes);
 app.use(`${ecv}/perfil`, perfilRoutes);
 app.use(`${ecv}/notificaciones`, notificacionesRoutes);
+app.use(`${ecv}/administradores`, administradoresRoutes);
+app.use(`${ecv}/auditoria`, auditoriaRoutes);
 
 // Comprobar conexión
 app.get("/", async (req, res) => {
