@@ -112,6 +112,51 @@ async function generarNotificaciones(usuario) {
     });
   }
 
+  // AVISOS DEL CALENDARIO INSTITUCIONAL
+  const avisosCalendario = await pool.query(`
+    SELECT
+      id,
+      titulo,
+      descripcion,
+      TO_CHAR(fecha, 'DD/MM/YYYY') AS fecha,
+      TO_CHAR(hora, 'HH24:MI') AS hora
+    FROM ecv_calendario_avisos
+    WHERE edicion_id = (
+      SELECT id
+      FROM ediciones
+      WHERE activa = TRUE
+      ORDER BY anio DESC, id DESC
+      LIMIT 1
+    )
+    AND (
+      audiencia = 'todos'
+      OR (
+        $1::boolean = TRUE
+        AND audiencia = 'administradores'
+      )
+      OR (
+        $1::boolean = FALSE
+        AND audiencia = 'docentes'
+      )
+    )
+    ORDER BY created_at DESC, id DESC
+  `, [esAdmin]);
+
+  for (const aviso of avisosCalendario.rows) {
+    notificaciones.push({
+      clave: `calendario:${aviso.id}`,
+      id: `calendario:${aviso.id}`,
+      titulo: aviso.titulo,
+      mensaje: [
+        aviso.fecha,
+        aviso.hora,
+        aviso.descripcion,
+      ].filter(Boolean).join(" · "),
+      tipo: "info",
+      ruta: `${BASE}/perfil?tab=calendario`,
+    });
+  }
+
   return notificaciones;
 }
 

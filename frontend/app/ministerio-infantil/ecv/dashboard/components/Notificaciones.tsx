@@ -92,10 +92,14 @@ export default function Notificaciones() {
     setErrorAccion("");
 
     try {
+      for (let i = 0; i < ids.length; i += 100) {
       await apiFetch(`${API}/leer`, {
         method: "PATCH",
-        body: JSON.stringify({ ids }),
-      });
+        body: JSON.stringify({
+          ids: ids.slice(i, i + 100),
+    }),
+  });
+}
 
       solicitud.current++;
 

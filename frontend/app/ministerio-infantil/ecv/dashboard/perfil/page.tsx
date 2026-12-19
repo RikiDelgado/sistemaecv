@@ -7,6 +7,7 @@ import Link from "next/link";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/lib/useAuth";
 import ControlInscripciones from "./components/ControlInscripciones";
+import CalendarioInstitucional from "./components/CalendarioInstitucional";
 
 import {
   ArrowLeft,
@@ -122,6 +123,14 @@ export default function PerfilPage() {
   // CARGAR INFORMACIÓN DEL PERFIL Y CALENDARIO
   useEffect(() => {
     if (!usuarioId) return;
+
+  const parametros = new URLSearchParams(
+    window.location.search
+  );
+
+  if (parametros.get("tab") === "calendario") {
+    setVista("calendario");
+  }
 
     let vigente = true;
 
@@ -887,6 +896,13 @@ export default function PerfilPage() {
                   )}
 
                 </section>
+            {calendario.edicion && (
+        <CalendarioInstitucional
+          key={calendario.edicion.id}
+          esAdministrador={esAdministrador}
+          actividades={calendario.actividades}
+        />
+      )}
 
                 {/* JORNADAS DE ASISTENCIA */}
                 <section className="rounded-2xl border bg-white p-6 shadow-sm">

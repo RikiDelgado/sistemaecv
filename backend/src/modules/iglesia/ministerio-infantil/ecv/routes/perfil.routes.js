@@ -5,11 +5,14 @@ import bcrypt from "bcryptjs";
 import pool from "../../../../../config/db.js";
 import authMiddleware from "../../../../../middlewares/auth.middleware.js";
 import roleMiddleware from "../../../../../middlewares/role.middleware.js";
+import avisosCalendarioRoutes from "./avisosCalendario.routes.js";
 
 const router = express.Router();
 
 router.use(authMiddleware);
 router.use(roleMiddleware(["admin", "superadmin", "docente"]));
+
+router.use("/avisos", avisosCalendarioRoutes);
 
 const camposPerfil = `
   id, nombre, apellido, email, telefono,
