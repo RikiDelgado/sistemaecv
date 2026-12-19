@@ -4,6 +4,11 @@ import pool from "../../../config/db.js";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 
+import {
+  registrarAuditoria,
+} from "../../../services/auditoria.service.js";
+
+
 const router = express.Router();
 
 router.post("/login", async (req, res) => {
@@ -106,6 +111,13 @@ router.post("/login", async (req, res) => {
     }
 
     console.info("LOGIN_CORRECTO");
+    void registrarAuditoria({
+    usuario,
+    modulo: "sesion",
+    accion: "inicio_sesion",
+    metodo: "POST",
+    estado: 200,
+  });
 
     res.set("Cache-Control", "no-store");
 

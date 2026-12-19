@@ -2,16 +2,28 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
-import Link from "next/link";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  } from "react";
+import { useRouter } from "next/navigation";
+
 import {
   Bell,
   X,
   Info,
   AlertCircle,
   CheckCircle,
+  CheckCheck,
+  BellOff,
+  LoaderCircle,
 } from "lucide-react";
+
 import { apiFetch } from "@/lib/api";
+
+const API = "/ministerio-infantil/ecv/notificaciones";
 
 type Notificacion = {
   id: string;
@@ -22,55 +34,118 @@ type Notificacion = {
 };
 
 export default function Notificaciones() {
+  const router = useRouter();
+
   const [abierto, setAbierto] = useState(false);
   const [avisos, setAvisos] = useState<Notificacion[]>([]);
   const [cargando, setCargando] = useState(true);
-  const [error, setError] = useState(false);
+  const [guardando, setGuardando] = useState(false);
+  const [error, setError] = useState("");
+  const [errorAccion, setErrorAccion] = useState("");
 
-  useEffect(() => {
-    let activo = true;
+  const solicitud = useRef(0);
 
-    async function cargar() {
-      try {
-        const data = await apiFetch(
-          "/ministerio-infantil/ecv/notificaciones"
-        );
+  const cargar = useCallback(async () => {
+    const actual = ++solicitud.current;
 
-        if (activo) {
-          setAvisos(Array.isArray(data) ? data : []);
-          setError(false);
-        }
-      } catch {
-        if (activo) setError(true);
-      } finally {
-        if (activo) setCargando(false);
+    try {
+      const data = await apiFetch(API);
+
+      if (actual !== solicitud.current) return;
+
+      if (!Array.isArray(data)) {
+        throw new Error("Respuesta inválida del servidor");
+      }
+
+      setAvisos(data);
+      setError("");
+
+    } catch {
+      if (actual === solicitud.current) {
+        setError("No se pudieron cargar las notificaciones.");
+      }
+    } finally {
+      if (actual === solicitud.current) {
+        setCargando(false);
       }
     }
+  }, []);
 
+  useEffect(() => {
     cargar();
 
     const intervalo = setInterval(cargar, 60000);
 
     return () => {
-      activo = false;
+      solicitud.current++;
       clearInterval(intervalo);
     };
-  }, []);
+  }, [cargar]);
+
+  async function marcarLeidas(
+    ids: string[],
+    ruta?: string
+  ) {
+    if (guardando || ids.length === 0) return;
+
+    setGuardando(true);
+    setErrorAccion("");
+
+    try {
+      for (let i = 0; i < ids.length; i += 100) {
+      await apiFetch(`${API}/leer`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          ids: ids.slice(i, i + 100),
+    }),
+  });
+}
+
+      solicitud.current++;
+
+      const leidas = new Set(ids);
+
+      setAvisos((anteriores) =>
+        anteriores.filter(
+          (aviso) => !leidas.has(aviso.id)
+        )
+      );
+
+      if (ruta) {
+        setAbierto(false);
+        router.push(ruta);
+      } else {
+        await cargar();
+      }
+
+    } catch {
+      setErrorAccion(
+        "No se pudieron marcar los avisos como leídos."
+      );
+    } finally {
+      setGuardando(false);
+    }
+  }
 
   return (
     <div className="relative">
+
       <button
         type="button"
-        onClick={() => setAbierto(!abierto)}
+        onClick={() => {
+          setAbierto((anterior) => !anterior);
+
+          if (!abierto) cargar();
+        }}
         aria-label="Notificaciones"
         aria-expanded={abierto}
         className="relative rounded-lg bg-white/10 hover:bg-white/20 p-2.5 transition"
       >
         <Bell size={21} />
 
-        {!error && avisos.length > 0 && (
+        {avisos.length > 0 && (
           <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-red-500 text-white text-xs flex items-center justify-center">
-            {avisos.length}
+            {avisos.length > 99 ? "99+" : avisos.length}
           </span>
         )}
       </button>
@@ -79,9 +154,15 @@ export default function Notificaciones() {
         <div className="fixed top-20 right-3 left-3 sm:absolute sm:top-12 sm:left-auto sm:right-0 sm:w-96 bg-white text-slate-800 rounded-2xl border border-slate-200 shadow-xl z-50 overflow-hidden">
 
           <div className="flex items-center justify-between px-5 py-4 border-b">
-            <h2 className="font-semibold">
-              Notificaciones
-            </h2>
+            <div>
+              <h2 className="font-bold">
+                Notificaciones
+              </h2>
+
+              <p className="text-xs text-slate-500 mt-1">
+                {avisos.length} sin leer
+              </p>
+            </div>
 
             <button
               type="button"
@@ -93,19 +174,84 @@ export default function Notificaciones() {
             </button>
           </div>
 
+          {avisos.length > 0 && (
+            <div className="px-4 py-3 border-b bg-slate-50">
+              <button
+                type="button"
+                disabled={guardando}
+                onClick={() =>
+                  marcarLeidas(
+                    avisos.map((aviso) => aviso.id)
+                  )
+                }
+                className="flex items-center gap-2 text-sm font-medium text-blue-700 hover:text-blue-900 disabled:opacity-50"
+              >
+                {guardando ? (
+                  <LoaderCircle
+                    size={17}
+                    className="animate-spin"
+                  />
+                ) : (
+                  <CheckCheck size={17} />
+                )}
+
+                Marcar todas como leídas
+              </button>
+            </div>
+          )}
+
+          {errorAccion && (
+            <p
+              role="alert"
+              className="p-4 bg-red-50 text-sm text-red-700"
+            >
+              {errorAccion}
+            </p>
+          )}
+
           <div className="max-h-96 overflow-y-auto">
+
             {cargando ? (
-              <p className="p-5 text-sm text-slate-500">
-                Cargando notificaciones...
-              </p>
+              <div className="flex justify-center p-8">
+                <LoaderCircle
+                  className="animate-spin text-blue-700"
+                  size={25}
+                />
+              </div>
+
             ) : error ? (
-              <p className="p-5 text-sm text-slate-500">
-                No se pudieron cargar los avisos.
-              </p>
+              <div className="p-5 text-center">
+                <p className="text-sm text-red-600">
+                  {error}
+                </p>
+
+                <button
+                  type="button"
+                  onClick={cargar}
+                  className="text-blue-700 text-sm mt-3"
+                >
+                  Reintentar
+                </button>
+              </div>
+
             ) : avisos.length === 0 ? (
-              <p className="p-5 text-sm text-slate-500">
-                No tenés notificaciones.
-              </p>
+              <div className="p-8 text-center">
+
+                <BellOff
+                  size={38}
+                  className="mx-auto text-slate-300 mb-3"
+                />
+
+                <p className="text-sm font-semibold">
+                  Estás al día
+                </p>
+
+                <p className="text-xs text-slate-400 mt-2">
+                  No tenés notificaciones pendientes.
+                </p>
+
+              </div>
+
             ) : (
               avisos.map((aviso) => {
                 const Icono =
@@ -123,17 +269,21 @@ export default function Notificaciones() {
                       : "bg-blue-100 text-blue-700";
 
                 return (
-                  <Link
+                  <button
+                    type="button"
                     key={aviso.id}
-                    href={aviso.ruta}
-                    onClick={() => setAbierto(false)}
-                    className="flex items-start gap-3 p-4 border-b border-slate-100 hover:bg-slate-50 transition"
+                    disabled={guardando}
+                    onClick={() =>
+                      marcarLeidas([aviso.id], aviso.ruta)
+                    }
+                    className="w-full text-left flex items-start gap-3 p-4 border-b border-slate-100 hover:bg-slate-50 transition disabled:opacity-60"
                   >
+
                     <div className={`p-2 rounded-xl ${color}`}>
                       <Icono size={19} />
                     </div>
 
-                    <div>
+                    <div className="flex-1">
                       <h3 className="text-sm font-semibold">
                         {aviso.titulo}
                       </h3>
@@ -142,18 +292,23 @@ export default function Notificaciones() {
                         {aviso.mensaje}
                       </p>
                     </div>
-                  </Link>
+
+                    <span className="mt-2 w-2 h-2 rounded-full bg-blue-500 shrink-0" />
+
+                  </button>
                 );
               })
             )}
+
           </div>
 
           <div className="p-3 text-center text-xs text-slate-400">
-            Avisos actualizados automáticamente
+            Actualización automática cada minuto
           </div>
 
         </div>
       )}
+
     </div>
   );
 }

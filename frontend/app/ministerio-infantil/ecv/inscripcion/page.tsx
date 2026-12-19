@@ -122,6 +122,9 @@ export default function InscripcionECV() {
         },
         body: JSON.stringify({
           ...form,
+          autorizacion,
+          autorizacion_version: "ecv-inscripcion-v1",
+          edicion_id: edicion.id,
           nombre: form.nombre.trim(),
           apellido: form.apellido.trim(),
           dni: form.dni.trim(),

@@ -1,10 +1,11 @@
-﻿//frontend/app/ministerio-infantil/ecv/dashboard/profesores/page.tsx
+//frontend/app/ministerio-infantil/ecv/dashboard/profesores/page.tsx
 
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
+import { normalizarCorreoECV } from "@/lib/credenciales";
 import { useAuth } from "@/lib/useAuth";
 import toast, { Toaster } from "react-hot-toast";
 
@@ -24,6 +25,8 @@ import {
   Phone,
   BookOpen,
   LoaderCircle,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 
 const BASE = "/ministerio-infantil/ecv";
@@ -53,6 +56,7 @@ interface Formulario {
   email: string;
   telefono: string;
   password: string;
+  confirmarPassword: string;
   clase_ids: number[];
 }
 
@@ -62,6 +66,7 @@ const formularioInicial: Formulario = {
   email: "",
   telefono: "",
   password: "",
+  confirmarPassword: "",
   clase_ids: [],
 };
 
@@ -70,6 +75,7 @@ const inputClass =
 
 export default function ProfesoresPage() {
   const usuario = useAuth();
+  const [mostrarPassword, setMostrarPassword] = useState(false);
 
   const [profesores, setProfesores] = useState<Profesor[]>([]);
   const [clases, setClases] = useState<Clase[]>([]);
@@ -146,6 +152,7 @@ export default function ProfesoresPage() {
   }, [autorizado, cargarProfesores, cargarClases]);
 
   function abrirCrear() {
+    setMostrarPassword(false);
     setSeleccionado(null);
     setFormulario({ ...formularioInicial, clase_ids: [] });
     setModal("crear");
@@ -161,6 +168,7 @@ export default function ProfesoresPage() {
       email: profesor.email,
       telefono: profesor.telefono || "",
       password: "",
+      confirmarPassword: "",
       clase_ids: (profesor.clases || []).map((c) => c.id),
     });
 
@@ -169,6 +177,7 @@ export default function ProfesoresPage() {
   }
 
   function abrirPassword(profesor: Profesor) {
+    setMostrarPassword(false);
     setSeleccionado(profesor);
     setFormulario({ ...formularioInicial });
     setModal("password");
@@ -208,6 +217,21 @@ export default function ProfesoresPage() {
     }
 
     if (
+      modal !== "editar" &&
+      formulario.password !== formulario.confirmarPassword
+    ) {
+      toast.error("Las contraseñas no coinciden");
+      return;
+    }
+
+    const correo = normalizarCorreoECV(formulario.email);
+
+    if (modal !== "password" && !correo) {
+      toast.error("Ingresá un usuario o correo válido");
+      return;
+    }
+
+    if (
       modal !== "password" &&
       (cargandoClases || errorClases)
     ) {
@@ -231,7 +255,7 @@ export default function ProfesoresPage() {
         const datos = {
           nombre: formulario.nombre.trim(),
           apellido: formulario.apellido.trim(),
-          email: formulario.email.trim().toLowerCase(),
+          email: correo,
           telefono: formulario.telefono.trim(),
           clase_ids: formulario.clase_ids,
         };
@@ -710,17 +734,40 @@ export default function ProfesoresPage() {
                 </div>
 
                 <label className="block text-sm font-medium">
-                  Correo electrónico *
-                  <input
-                    type="email"
-                    required
-                    className={`${inputClass} mt-1`}
-                    value={formulario.email}
-                    onChange={(e) => setFormulario({
-                      ...formulario,
-                      email: e.target.value,
-                    })}
-                  />
+                  Usuario o correo electrónico *
+
+                  <div className="relative mt-1">
+
+                    <input
+                      type="text"
+                      inputMode="email"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      required
+                      maxLength={254}
+                      placeholder="usuario"
+                      className={`${inputClass} ${
+                        formulario.email.includes("@") ? "" : "pr-24"
+                      }`}
+                      value={formulario.email}
+                      onChange={(e) => setFormulario({
+                        ...formulario,
+                        email: e.target.value,
+                      })}
+                    />
+
+                    {!formulario.email.includes("@") && (
+                      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-500">
+                        @ecv.com
+                      </span>
+                    )}
+
+                  </div>
+
+                  <span className="mt-1 block text-xs font-normal text-slate-500">
+                    Podés ingresar un usuario o un correo completo.
+                  </span>
+
                 </label>
 
                 <label className="block text-sm font-medium">
@@ -805,22 +852,79 @@ export default function ProfesoresPage() {
             )}
 
             {modal !== "editar" && (
-              <label className="block text-sm font-medium">
-                Contraseña *
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  autoComplete="new-password"
-                  placeholder="Mínimo 8 caracteres"
-                  className={`${inputClass} mt-1`}
-                  value={formulario.password}
-                  onChange={(e) => setFormulario({
-                    ...formulario,
-                    password: e.target.value,
-                  })}
-                />
-              </label>
+              <div className="space-y-4">
+
+                <label className="block text-sm font-medium">
+                  Contraseña *
+
+                  <div className="relative mt-1">
+
+                    <input
+                      type={mostrarPassword ? "text" : "password"}
+                      required
+                      minLength={8}
+                      autoComplete="new-password"
+                      placeholder="Mínimo 8 caracteres"
+                      className={`${inputClass} pr-12`}
+                      value={formulario.password}
+                      onChange={(e) => setFormulario({
+                        ...formulario,
+                        password: e.target.value,
+                      })}
+                    />
+
+                    <button
+                      type="button"
+                      aria-label={
+                        mostrarPassword
+                          ? "Ocultar contraseñas"
+                          : "Mostrar contraseñas"
+                      }
+                      aria-pressed={mostrarPassword}
+                      onClick={() => setMostrarPassword(!mostrarPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500"
+                    >
+                      {mostrarPassword
+                        ? <EyeOff size={20} />
+                        : <Eye size={20} />}
+                    </button>
+
+                  </div>
+
+                </label>
+
+                <label className="block text-sm font-medium">
+                  Confirmar contraseña *
+
+                  <input
+                    type={mostrarPassword ? "text" : "password"}
+                    required
+                    minLength={8}
+                    autoComplete="new-password"
+                    placeholder="Volvé a ingresar la contraseña"
+                    className={`${inputClass} mt-1`}
+                    value={formulario.confirmarPassword}
+                    onChange={(e) => setFormulario({
+                      ...formulario,
+                      confirmarPassword: e.target.value,
+                    })}
+                  />
+
+                </label>
+
+                {formulario.confirmarPassword && (
+                  <p className={`text-xs font-medium ${
+                    formulario.password === formulario.confirmarPassword
+                      ? "text-green-700"
+                      : "text-red-600"
+                  }`}>
+                    {formulario.password === formulario.confirmarPassword
+                      ? "Las contraseñas coinciden"
+                      : "Las contraseñas no coinciden"}
+                  </p>
+                )}
+
+              </div>
             )}
 
             <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-4 border-t">

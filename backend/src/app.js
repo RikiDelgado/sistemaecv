@@ -1,4 +1,3 @@
-
 // backend/src/app.js
 
 import "dotenv/config";
@@ -20,9 +19,13 @@ import asistenciasAdminRoutes from "./modules/iglesia/ministerio-infantil/ecv/ro
 import finanzasRoutes from "./modules/iglesia/ministerio-infantil/ecv/routes/finanzas.routes.js";
 import perfilRoutes from "./modules/iglesia/ministerio-infantil/ecv/routes/perfil.routes.js";
 import notificacionesRoutes from "./modules/iglesia/ministerio-infantil/ecv/routes/notificaciones.routes.js";
+import administradoresRoutes from "./modules/iglesia/ministerio-infantil/ecv/routes/administradores.routes.js";
+
+import auditoriaRoutes from "./modules/iglesia/ministerio-infantil/ecv/routes/auditoria.routes.js";
 
 // Middlewares
 import { errorMiddleware } from "./middlewares/error.middleware.js";
+import auditoriaMiddleware from "./middlewares/auditoria.middleware.js";
 
 const app = express();
 
@@ -60,12 +63,33 @@ const loginLimiter = rateLimit({
 app.use("/auth/login", loginLimiter);
 
 // Autenticación
+app.use(auditoriaMiddleware);
 app.use("/auth", authRoutes);
 
 // Rutas ECV
 const ecv = "/ministerio-infantil/ecv";
 
-app.use(`${ecv}/alumnos`, alumnosRoutes);
+// Limitar solicitudes de inscripción pública por IP.
+const inscripcionLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: "Demasiadas solicitudes. Intentá nuevamente más tarde.",
+  },
+});
+
+app.post(`${ecv}/alumnos`, inscripcionLimiter);
+
+app.use(
+  `${ecv}/alumnos`,
+  (req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    next();
+  },
+  alumnosRoutes
+);
 app.use(`${ecv}/clases`, clasesRoutes);
 app.use(`${ecv}/usuarios`, usuarioRoutes);
 app.use(`${ecv}/admin/asistencias`, asistenciasAdminRoutes);
@@ -73,6 +97,8 @@ app.use(`${ecv}/ediciones`, edicionesRoutes);
 app.use(`${ecv}/finanzas`, finanzasRoutes);
 app.use(`${ecv}/perfil`, perfilRoutes);
 app.use(`${ecv}/notificaciones`, notificacionesRoutes);
+app.use(`${ecv}/administradores`, administradoresRoutes);
+app.use(`${ecv}/auditoria`, auditoriaRoutes);
 
 // Comprobar conexión
 app.get("/", async (req, res) => {
