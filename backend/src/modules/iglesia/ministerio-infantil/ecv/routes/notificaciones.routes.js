@@ -7,112 +7,232 @@ import roleMiddleware from "../../../../../middlewares/role.middleware.js";
 
 const router = express.Router();
 
+const BASE = "/ministerio-infantil/ecv/dashboard";
+
 router.use(authMiddleware);
 router.use(roleMiddleware(["admin", "superadmin", "docente"]));
 
-router.get("/", async (req, res) => {
-  try {
-    const notificaciones = [];
+// GENERAR NOTIFICACIONES SEGÚN USUARIO Y ROL
+async function generarNotificaciones(usuario) {
+  const notificaciones = [];
 
-    const esAdmin = ["admin", "superadmin"].includes(
-      req.user.rol
-    );
+  const esAdmin = ["admin", "superadmin"].includes(
+    usuario.rol
+  );
 
-    const edicion = await pool.query(`
-      SELECT id, nombre, inscripciones_abiertas
-      FROM ediciones
-      WHERE activa = TRUE
-      ORDER BY anio DESC, id DESC
-      LIMIT 1
-    `);
+  const edicion = await pool.query(`
+    SELECT id, nombre, inscripciones_abiertas
+    FROM ediciones
+    WHERE activa = TRUE
+    ORDER BY anio DESC, id DESC
+    LIMIT 1
+  `);
 
-    if (edicion.rowCount > 0) {
-      const actual = edicion.rows[0];
+  if (edicion.rowCount > 0) {
+    const actual = edicion.rows[0];
 
-      notificaciones.push({
-        id: "edicion",
-        titulo: "Edición activa",
-        mensaje: actual.nombre,
-        tipo: "info",
-        ruta: "/ministerio-infantil/ecv/dashboard/perfil",
-      });
-
-      if (esAdmin) {
-        notificaciones.push({
-          id: "inscripciones",
-          titulo: actual.inscripciones_abiertas
-            ? "Inscripciones abiertas"
-            : "Inscripciones cerradas",
-          mensaje: actual.inscripciones_abiertas
-            ? "El formulario público está habilitado."
-            : "El formulario público está deshabilitado.",
-          tipo: actual.inscripciones_abiertas
-            ? "success"
-            : "warning",
-          ruta: "/ministerio-infantil/ecv/dashboard/perfil",
-        });
-      }
-    } else if (esAdmin) {
-      notificaciones.push({
-        id: "sin-edicion",
-        titulo: "No hay una edición activa",
-        mensaje: "Revisá la configuración de la ECV.",
-        tipo: "warning",
-        ruta: "/ministerio-infantil/ecv/dashboard/perfil",
-      });
-    }
+    notificaciones.push({
+      clave: "edicion",
+      id: `edicion:${actual.id}`,
+      titulo: "Edición activa",
+      mensaje: actual.nombre,
+      tipo: "info",
+      ruta: `${BASE}/perfil`,
+    });
 
     if (esAdmin) {
-      const alumnos = await pool.query(`
-        SELECT COUNT(*)::integer AS cantidad
-        FROM alumnos
-        WHERE clase_id IS NULL
-      `);
-
-      const cantidad = alumnos.rows[0].cantidad;
-
-      if (cantidad > 0) {
-        notificaciones.push({
-          id: "alumnos-sin-clase",
-          titulo: "Estudiantes sin asignar",
-          mensaje: `Hay ${cantidad} estudiantes sin clase asignada.`,
-          tipo: "warning",
-          ruta: "/ministerio-infantil/ecv/dashboard/alumnos",
-        });
-      }
-    }
-
-    if (req.user.rol === "docente") {
-      const clases = await pool.query(`
-        SELECT COUNT(*)::integer AS cantidad
-        FROM profesores_clases pc
-        JOIN clases c ON c.id = pc.clase_id
-        WHERE pc.profesor_id = $1
-          AND c.activo = TRUE
-          AND c.eliminado = FALSE
-      `, [req.user.id]);
-
-      const cantidad = clases.rows[0].cantidad;
-
       notificaciones.push({
-        id: "mis-clases",
-        titulo: "Mis clases",
-        mensaje: cantidad > 0
-          ? `Tenés ${cantidad} clases asignadas.`
-          : "Todavía no tenés clases asignadas.",
-        tipo: cantidad > 0 ? "info" : "warning",
-        ruta: "/ministerio-infantil/ecv/dashboard/alumnos",
+        clave: "inscripciones",
+        id: `inscripciones:${actual.id}:${actual.inscripciones_abiertas}`,
+        titulo: actual.inscripciones_abiertas
+          ? "Inscripciones abiertas"
+          : "Inscripciones cerradas",
+        mensaje: actual.inscripciones_abiertas
+          ? "El formulario público está habilitado."
+          : "El formulario público está deshabilitado.",
+        tipo: actual.inscripciones_abiertas
+          ? "success"
+          : "warning",
+        ruta: `${BASE}/perfil`,
       });
     }
+  } else if (esAdmin) {
+    notificaciones.push({
+      clave: "edicion",
+      id: "sin-edicion",
+      titulo: "No hay una edición activa",
+      mensaje: "Revisá la configuración de la ECV.",
+      tipo: "warning",
+      ruta: `${BASE}/perfil`,
+    });
+  }
+
+  if (esAdmin) {
+    const alumnos = await pool.query(`
+      SELECT COUNT(*)::integer AS cantidad
+      FROM alumnos
+      WHERE clase_id IS NULL
+    `);
+
+    const cantidad = alumnos.rows[0].cantidad;
+
+    if (cantidad > 0) {
+      notificaciones.push({
+        clave: "alumnos-sin-clase",
+        id: `alumnos-sin-clase:${cantidad}`,
+        titulo: "Estudiantes sin asignar",
+        mensaje: `Hay ${cantidad} estudiantes sin clase asignada.`,
+        tipo: "warning",
+        ruta: `${BASE}/alumnos`,
+      });
+    }
+  }
+
+  if (usuario.rol === "docente") {
+    const clases = await pool.query(`
+      SELECT COUNT(*)::integer AS cantidad
+      FROM profesores_clases pc
+      JOIN clases c ON c.id = pc.clase_id
+      WHERE pc.profesor_id = $1
+        AND c.activo = TRUE
+        AND c.eliminado = FALSE
+    `, [usuario.id]);
+
+    const cantidad = clases.rows[0].cantidad;
+
+    notificaciones.push({
+      clave: "mis-clases",
+      id: `mis-clases:${cantidad}`,
+      titulo: "Mis clases",
+      mensaje: cantidad > 0
+        ? `Tenés ${cantidad} clases asignadas.`
+        : "Todavía no tenés clases asignadas.",
+      tipo: cantidad > 0 ? "info" : "warning",
+      ruta: `${BASE}/alumnos`,
+    });
+  }
+
+  return notificaciones;
+}
+
+// CONSULTAR NOTIFICACIONES NO LEÍDAS
+router.get("/", async (req, res) => {
+  try {
+    const notificaciones = await generarNotificaciones(
+      req.user
+    );
+
+    const resultado = await pool.query(`
+      SELECT clave, notificacion_id
+      FROM ecv_notificaciones_lecturas
+      WHERE usuario_id = $1
+    `, [req.user.id]);
+
+    const lecturas = new Map(
+      resultado.rows.map((fila) => [
+        fila.clave,
+        fila.notificacion_id,
+      ])
+    );
+
+    const pendientes = notificaciones
+      .filter(
+        (aviso) => lecturas.get(aviso.clave) !== aviso.id
+      )
+      .map(({ clave, ...aviso }) => aviso);
 
     res.set("Cache-Control", "no-store");
-    res.json(notificaciones);
+    res.json(pendientes);
 
-  } catch {
-    console.error("ERROR_CONSULTAR_NOTIFICACIONES");
+  } catch (error) {
+    console.error("ERROR_CONSULTAR_NOTIFICACIONES", {
+      codigo: error?.code || "ERROR_INTERNO",
+    });
 
     res.status(500).json({
       error: "No se pudieron consultar las notificaciones",
+    });
+  }
+});
+
+// MARCAR NOTIFICACIONES COMO LEÍDAS
+router.patch("/leer", async (req, res) => {
+  try {
+    const { ids } = req.body ?? {};
+
+    if (
+      !Array.isArray(ids) ||
+      ids.length === 0 ||
+      ids.length > 100 ||
+      ids.some(
+        (id) =>
+          typeof id !== "string" ||
+          id.length === 0 ||
+          id.length > 200
+      )
+    ) {
+      return res.status(400).json({
+        error: "Identificadores de notificaciones inválidos",
+      });
+    }
+
+    // Solo se pueden marcar avisos disponibles para
+    // el usuario autenticado.
+    const disponibles = await generarNotificaciones(
+      req.user
+    );
+
+    const solicitados = new Set(ids);
+
+    const validas = disponibles.filter(
+      (aviso) => solicitados.has(aviso.id)
+    );
+
+    if (validas.length > 0) {
+      await pool.query(`
+        INSERT INTO ecv_notificaciones_lecturas (
+          usuario_id,
+          clave,
+          notificacion_id,
+          leida_en
+        )
+        SELECT
+          $1,
+          datos.clave,
+          datos.notificacion_id,
+          CURRENT_TIMESTAMP
+        FROM unnest(
+          $2::text[],
+          $3::text[]
+        ) AS datos(clave, notificacion_id)
+
+        ON CONFLICT (usuario_id, clave)
+        DO UPDATE SET
+          notificacion_id = EXCLUDED.notificacion_id,
+          leida_en = CURRENT_TIMESTAMP
+        WHERE ecv_notificaciones_lecturas.notificacion_id
+          IS DISTINCT FROM EXCLUDED.notificacion_id
+      `, [
+        req.user.id,
+        validas.map((aviso) => aviso.clave),
+        validas.map((aviso) => aviso.id),
+      ]);
+    }
+
+    res.set("Cache-Control", "no-store");
+
+    res.json({
+      mensaje: "Notificaciones actualizadas",
+      cantidad: validas.length,
+    });
+
+  } catch (error) {
+    console.error("ERROR_LEER_NOTIFICACIONES", {
+      codigo: error?.code || "ERROR_INTERNO",
+    });
+
+    res.status(500).json({
+      error: "No se pudieron actualizar las notificaciones",
     });
   }
 });
