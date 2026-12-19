@@ -1,4 +1,4 @@
-﻿// backend/src/modules/iglesia/ministerio-infantil/ecv/controllers/alumnos.controller.js
+// backend/src/modules/iglesia/ministerio-infantil/ecv/controllers/alumnos.controller.js
 
 import pool from "../../../../../config/db.js";
 
@@ -42,7 +42,7 @@ function clasificarError(error) {
     };
   }
 
-  if (["22P02", "22007", "22008", "23502"].includes(error.code)) {
+  if (["22P02", "22007", "22008", "23502", "22001"].includes(error.code)) {
     return {
       estado: 400,
       evento: "DATOS_INVALIDOS",
@@ -75,7 +75,11 @@ function responderError(res, error, manual = null) {
   }
 
   return res.status(resultado.estado).json({
-    error: resultado.mensaje,
+    error:
+      manual === false &&
+      resultado.evento === "DNI_DUPLICADO"
+        ? "No se pudo completar la inscripción. Consultá al equipo organizador."
+        : resultado.mensaje,
   });
 }
 
@@ -179,6 +183,134 @@ function validarDatos(body) {
   ];
 }
 
+const VERSION_AUTORIZACION = "ecv-inscripcion-v1";
+
+function validarInscripcionPublica(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw errorPeticion("Datos de inscripción inválidos");
+  }
+
+  if (
+    body.autorizacion !== true ||
+    body.autorizacion_version !== VERSION_AUTORIZACION
+  ) {
+    throw errorPeticion(
+      "La autorización del responsable es obligatoria"
+    );
+  }
+
+  if (
+    !Number.isSafeInteger(body.edicion_id) ||
+    body.edicion_id <= 0
+  ) {
+    throw errorPeticion("Edición inválida");
+  }
+
+  function validarTexto(campo, maximo, obligatorio = false) {
+    const valor = body[campo];
+
+    if (
+      valor === undefined ||
+      valor === null ||
+      valor === ""
+    ) {
+      if (obligatorio) {
+        throw errorPeticion(
+          "Completá todos los datos obligatorios"
+        );
+      }
+
+      return null;
+    }
+
+    if (typeof valor !== "string") {
+      throw errorPeticion("Datos de inscripción inválidos");
+    }
+
+    const limpio = valor.trim();
+
+    if (
+      limpio.length > maximo ||
+      (obligatorio && !limpio)
+    ) {
+      throw errorPeticion(
+        "Revisá los datos ingresados"
+      );
+    }
+
+    return limpio || null;
+  }
+
+  const datos = {
+    nombre: validarTexto("nombre", 100, true),
+    apellido: validarTexto("apellido", 100, true),
+    dni: validarTexto("dni", 15, true),
+    fecha_nacimiento: validarTexto(
+      "fecha_nacimiento", 10, true
+    ),
+    genero: validarTexto("genero", 10, true),
+    direccion: validarTexto("direccion", 200),
+    talle_remera: validarTexto("talle_remera", 30),
+
+    tutor_nombre: validarTexto(
+      "tutor_nombre", 100, true
+    ),
+
+    tutor_apellido: validarTexto(
+      "tutor_apellido", 100, true
+    ),
+
+    tutor_telefono: validarTexto(
+      "tutor_telefono", 30, true
+    ),
+
+    alergia_medicamento: body.alergia_medicamento,
+    alergia_alimento: body.alergia_alimento,
+  };
+
+  if (!["M", "F"].includes(datos.genero)) {
+    throw errorPeticion("Seleccioná un sexo válido");
+  }
+
+  const telefono = datos.tutor_telefono;
+  const digitos = telefono.replace(/\D/g, "");
+
+  if (
+    !/^[+0-9() -]+$/.test(telefono) ||
+    digitos.length < 7 ||
+    digitos.length > 15
+  ) {
+    throw errorPeticion(
+      "Ingresá un teléfono de contacto válido"
+    );
+  }
+
+  if (
+    typeof datos.alergia_medicamento !== "boolean" ||
+    typeof datos.alergia_alimento !== "boolean"
+  ) {
+    throw errorPeticion(
+      "La información de salud es inválida"
+    );
+  }
+
+  datos.alergia_medicamento_detalle =
+    datos.alergia_medicamento
+      ? validarTexto(
+          "alergia_medicamento_detalle", 250, true
+        )
+      : null;
+
+  datos.alergia_alimento_detalle =
+    datos.alergia_alimento
+      ? validarTexto(
+          "alergia_alimento_detalle", 250, true
+        )
+      : null;
+
+  return validarDatos(datos);
+}
+
 // VALIDAR CAPACIDAD Y DISPONIBILIDAD DE CLASE
 async function validarClase(client, claseId, alumnoId = null) {
   if (claseId === null) return;
@@ -221,7 +353,9 @@ async function validarClase(client, claseId, alumnoId = null) {
 // INSCRIPCION PUBLICA Y MANUAL
 async function crearAlumno(req, res, manual = false) {
   try {
-    const datos = validarDatos(req.body);
+    const datos = manual
+      ? validarDatos(req.body)
+      : validarInscripcionPublica(req.body);
 
     const claseId = manual
       ? normalizarClase(req.body.clase_id)
@@ -251,6 +385,13 @@ async function crearAlumno(req, res, manual = false) {
             "INSCRIPCIONES_CERRADAS"
           );
         }
+        if (edicion.rows[0].id !== req.body.edicion_id) {
+          throw errorPeticion(
+            "La edición cambió. Actualizá el formulario.",
+            409,
+            "EDICION_CAMBIADA"
+          );
+        }
       }
 
       await validarClase(client, claseId);
@@ -271,14 +412,26 @@ async function crearAlumno(req, res, manual = false) {
           alergia_alimento,
           alergia_alimento_detalle,
           talle_remera,
-          clase_id
+          clase_id,
+          autorizacion_version,
+          autorizacion_fecha
         )
         VALUES (
           $1,$2,$3,$4,$5,$6,$7,$8,
-          $9,$10,$11,$12,$13,$14,$15
+          $9,$10,$11,$12,$13,$14,$15,
+          $16,
+          CASE
+            WHEN $16::text IS NOT NULL
+            THEN CURRENT_TIMESTAMP
+            ELSE NULL
+          END
         )
         RETURNING *
-      `, [...datos, claseId]);
+      `, [
+        ...datos,
+        claseId,
+        manual ? null : VERSION_AUTORIZACION,
+      ]);
 
       return result.rows[0];
     });

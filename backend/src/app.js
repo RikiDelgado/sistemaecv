@@ -69,7 +69,27 @@ app.use("/auth", authRoutes);
 // Rutas ECV
 const ecv = "/ministerio-infantil/ecv";
 
-app.use(`${ecv}/alumnos`, alumnosRoutes);
+// Limitar solicitudes de inscripción pública por IP.
+const inscripcionLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: "Demasiadas solicitudes. Intentá nuevamente más tarde.",
+  },
+});
+
+app.post(`${ecv}/alumnos`, inscripcionLimiter);
+
+app.use(
+  `${ecv}/alumnos`,
+  (req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    next();
+  },
+  alumnosRoutes
+);
 app.use(`${ecv}/clases`, clasesRoutes);
 app.use(`${ecv}/usuarios`, usuarioRoutes);
 app.use(`${ecv}/admin/asistencias`, asistenciasAdminRoutes);
