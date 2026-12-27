@@ -9,7 +9,8 @@
     "start": "node src/app.js",
     "migrate": "node src/scripts/migrate.js",
     "test:migrations": "node --test test/migrations.test.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "build:nexor": "npm --prefix nexor install --include=optional && npm --prefix nexor run build"
   },
   "keywords": [],
   "author": "",
