@@ -2,6 +2,7 @@
 
 import "dotenv/config";
 import express from "express";
+import { mountNexor } from "./modules/nexor/bridge.js";
 import cors from "cors";
 import { rateLimit } from "express-rate-limit";
 
@@ -32,6 +33,8 @@ const app = express();
 if (process.env.NODE_ENV === "production") {
   app.set("trust proxy", 1);
 }
+
+mountNexor(app);
 
 app.use(express.json());
 

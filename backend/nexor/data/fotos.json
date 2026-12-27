@@ -1,0 +1,288 @@
+{
+  "generated": [
+    {
+      "id": "REM-001",
+      "model": "Cruz / Salvation",
+      "color": "Gris",
+      "path": "rem-001-gris.webp"
+    },
+    {
+      "id": "REM-001",
+      "model": "Cruz / Salvation",
+      "color": "Bordó",
+      "path": "rem-001-bordo.webp"
+    },
+    {
+      "id": "REM-002",
+      "model": "Argentina",
+      "color": "Blanco",
+      "path": "rem-002-blanco.webp"
+    },
+    {
+      "id": "REM-003",
+      "model": "OK Everything",
+      "color": "Gris",
+      "path": "rem-003-gris.webp"
+    },
+    {
+      "id": "REM-003",
+      "model": "OK Everything",
+      "color": "Bordó",
+      "path": "rem-003-bordo.webp"
+    },
+    {
+      "id": "REM-004",
+      "model": "Astronauta",
+      "color": "Gris",
+      "path": "rem-004-gris.webp"
+    },
+    {
+      "id": "REM-004",
+      "model": "Astronauta",
+      "color": "Bordó",
+      "path": "rem-004-bordo.webp"
+    },
+    {
+      "id": "REM-005",
+      "model": "Isla",
+      "color": "Bordó",
+      "path": "rem-005-bordo.webp"
+    },
+    {
+      "id": "REM-005",
+      "model": "Isla",
+      "color": "Blanco",
+      "path": "rem-005-blanco.webp"
+    },
+    {
+      "id": "REM-005",
+      "model": "Isla",
+      "color": "Gris",
+      "path": "rem-005-gris.webp"
+    },
+    {
+      "id": "REM-006",
+      "model": "Osito",
+      "color": "Bordó",
+      "path": "rem-006-bordo.webp"
+    },
+    {
+      "id": "REM-007",
+      "model": "Oso Cool",
+      "color": "Gris",
+      "path": "rem-007-gris.webp"
+    },
+    {
+      "id": "REM-008",
+      "model": "Heaven",
+      "color": "Gris",
+      "path": "rem-008-gris.webp"
+    },
+    {
+      "id": "REM-008",
+      "model": "Heaven",
+      "color": "Bordó",
+      "path": "rem-008-bordo.webp"
+    },
+    {
+      "id": "REM-009",
+      "model": "Influential",
+      "color": "Bordó",
+      "path": "rem-009-bordo.webp"
+    },
+    {
+      "id": "REM-009",
+      "model": "Influential",
+      "color": "Gris",
+      "path": "rem-009-gris.webp"
+    },
+    {
+      "id": "REM-011",
+      "model": "Astronauta con cubos",
+      "color": "Negro",
+      "path": "rem-011-negro.webp"
+    },
+    {
+      "id": "REM-013",
+      "model": "MPower",
+      "color": "Negro",
+      "path": "rem-013-negro.webp"
+    },
+    {
+      "id": "REM-015",
+      "model": "Nike Running",
+      "color": "Negro",
+      "path": "rem-015-negro.webp"
+    },
+    {
+      "id": "REM-016",
+      "model": "Brookling",
+      "color": "Blanco",
+      "path": "rem-016-blanco.webp"
+    },
+    {
+      "id": "REM-017",
+      "model": "California Los Ángeles",
+      "color": "Bordó",
+      "path": "rem-017-bordo.webp"
+    },
+    {
+      "id": "REM-017",
+      "model": "California Los Ángeles",
+      "color": "Negro",
+      "path": "rem-017-negro.webp"
+    },
+    {
+      "id": "REM-018",
+      "model": "Delorean",
+      "color": "Gris",
+      "path": "rem-018-gris.webp"
+    },
+    {
+      "id": "REM-018",
+      "model": "Delorean",
+      "color": "Blanco",
+      "path": "rem-018-blanco.webp"
+    },
+    {
+      "id": "REM-019",
+      "model": "Boston",
+      "color": "Aero",
+      "path": "rem-019-aero.webp"
+    },
+    {
+      "id": "REM-019",
+      "model": "Boston",
+      "color": "Rojo",
+      "path": "rem-019-rojo.webp"
+    },
+    {
+      "id": "REM-020",
+      "model": "Carta dados",
+      "color": "Negro",
+      "path": "rem-020-negro.webp"
+    },
+    {
+      "id": "REM-021",
+      "model": "BMW",
+      "color": "Negro",
+      "path": "rem-021-negro.webp"
+    },
+    {
+      "id": "REM-021",
+      "model": "BMW",
+      "color": "Bordó",
+      "path": "rem-021-bordo.webp"
+    },
+    {
+      "id": "REM-021",
+      "model": "BMW",
+      "color": "Aero",
+      "path": "rem-021-aero.webp"
+    },
+    {
+      "id": "REM-021",
+      "model": "BMW",
+      "color": "Gris",
+      "path": "rem-021-gris.webp"
+    },
+    {
+      "id": "REM-021",
+      "model": "BMW",
+      "color": "Rojo",
+      "path": "rem-021-rojo.webp"
+    },
+    {
+      "id": "REM-021",
+      "model": "BMW",
+      "color": "Blanco",
+      "path": "rem-021-blanco.webp"
+    },
+    {
+      "id": "REM-022",
+      "model": "Araña",
+      "color": "Negro",
+      "path": "rem-022-negro.webp"
+    },
+    {
+      "id": "REM-022",
+      "model": "Araña",
+      "color": "Blanco",
+      "path": "rem-022-blanco.webp"
+    },
+    {
+      "id": "REM-022",
+      "model": "Araña",
+      "color": "Aero",
+      "path": "rem-022-aero.webp"
+    },
+    {
+      "id": "REM-022",
+      "model": "Araña",
+      "color": "Rojo",
+      "path": "rem-022-rojo.webp"
+    },
+    {
+      "id": "REM-023",
+      "model": "Moto",
+      "color": "Bordó",
+      "path": "rem-023-bordo.webp"
+    },
+    {
+      "id": "REM-023",
+      "model": "Moto",
+      "color": "Blanco",
+      "path": "rem-023-blanco.webp"
+    },
+    {
+      "id": "REM-024",
+      "model": "Its OK",
+      "color": "Blanco",
+      "path": "rem-024-blanco.webp"
+    },
+    {
+      "id": "REM-025",
+      "model": "Cuadrados chinos",
+      "color": "Gris",
+      "path": "rem-025-gris.webp"
+    },
+    {
+      "id": "REM-025",
+      "model": "Cuadrados chinos",
+      "color": "Bordó",
+      "path": "rem-025-bordo.webp"
+    }
+  ],
+  "pending": [
+    {
+      "id": "REM-010",
+      "model": "Loguito NEXOR",
+      "color": "Blanco",
+      "path": "rem-010-blanco.webp"
+    },
+    {
+      "id": "REM-012",
+      "model": "Letras París France",
+      "color": "Blanco",
+      "path": "rem-012-blanco.webp"
+    },
+    {
+      "id": "REM-012",
+      "model": "Letras París France",
+      "color": "Negro",
+      "path": "rem-012-negro.webp"
+    },
+    {
+      "id": "REM-014",
+      "model": "Tablas surf",
+      "color": "Negro",
+      "path": "rem-014-negro.webp"
+    },
+    {
+      "id": "REM-014",
+      "model": "Tablas surf",
+      "color": "Blanco",
+      "path": "rem-014-blanco.webp"
+    }
+  ]
+}
