@@ -27,7 +27,7 @@ export function alias(value){
   return a;
 }
 export function password(value){
-  if(typeof value!=="string"||value.length<12||value.length>128)fail("La contraseña debe tener de 12 a 128 caracteres.");
+  if(typeof value!=="string"||value.length<8||value.length>128||!value.trim())fail("La contraseña debe tener de 8 a 128 caracteres y no estar vacía.");
   return value;
 }
 export function hashPassword(value){

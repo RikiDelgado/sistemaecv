@@ -52,3 +52,11 @@ test("ausente no puede llevar lección o versículo marcado",()=>{
  assert.deepEqual(attendanceValue({status:"tarde",studied:true,verse:false}),["tarde",true,false]);
  assert.throws(()=>attendanceValue({status:"sin registrar",studied:false,verse:false}));
 });
+
+test("contraseñas de ocho o más caracteres, sin afectar hashes anteriores",()=>{
+ assert.throws(()=>hashPassword("1234567"));
+ assert.throws(()=>hashPassword("        "));
+ for(const value of ["Abcd1234","12345678","Letrasabc","ClaveLarga2027"]){
+  assert.ok(checkPassword(value,hashPassword(value)));
+ }
+});

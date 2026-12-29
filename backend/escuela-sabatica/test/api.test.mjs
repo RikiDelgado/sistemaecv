@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {read,write,authenticate} from "../lib/api.mjs";
-import {hashToken,newToken} from "../lib/domain.mjs";
+import {hashToken,newToken,localToday,saturday} from "../lib/domain.mjs";
 
 const teacher={id:1,role:"docente",class_id:2,must_change:false};
 const admin={id:2,role:"admin",class_id:null,must_change:false};
@@ -43,4 +43,34 @@ test("no acepta aportes que excedan la meta individual",async()=>{
  });
  await assert.rejects(write(c,teacher,"finance/add",{period_id:1,student_id:5,amount:"1500",date:"2026-12-26"}),{status:409});
  assert.equal(c.calls.some(x=>x.sql.includes("INSERT INTO es.contributions")),false);
+});
+
+test("permite tomas extraordinarias no sabatinas sin alterar las lecciones",async()=>{
+ const date=new Date(localToday()+"T00:00:00Z");
+ if(date.getUTCDay()===6)date.setUTCDate(date.getUTCDate()-1);
+ const day=date.toISOString().slice(0,10);
+ assert.equal(saturday(day),false);
+ const c=mock((q,p)=>{
+  if(q.includes("FROM es.periods"))return {rows:[{id:1}]};
+  if(q.includes("INSERT INTO es.meetings")){assert.equal(p[2],day);return {rows:[{id:8,class_id:2,date:day}]};}
+ });
+ assert.deepEqual(await write(c,teacher,"meeting/create",{class_id:2,date:day,label:"Extraordinaria"}),{id:8});
+ assert.equal(c.calls.some(x=>x.sql.includes("es.lesson_days")),false);
+});
+test("continúa rechazando asistencias futuras",async()=>{
+ const date=new Date(localToday()+"T00:00:00Z");date.setUTCDate(date.getUTCDate()+1);
+ await assert.rejects(write(never,teacher,"meeting/create",{class_id:2,date:date.toISOString().slice(0,10),label:"Inicio"}),{status:400});
+});
+test("permite aportes fuera del sábado dentro del trimestre",async()=>{
+ const date=new Date(localToday()+"T00:00:00Z");
+ if(date.getUTCDay()===6)date.setUTCDate(date.getUTCDate()-1);
+ const day=date.toISOString().slice(0,10);
+ const c=mock((q,p)=>{
+  if(q.includes("FROM es.periods"))return {rows:[{id:1,starts_on:day,ends_on:day,lesson_price:"3000.00"}]};
+  if(q.includes("FROM es.students"))return {rows:[{id:5,class_id:2,active:true}]};
+  if(q.includes("FROM es.enrollments"))return {rows:[{class_id:2}]};
+  if(q.includes("sum(amount)"))return {rows:[{paid:"0.00"}]};
+  if(q.includes("INSERT INTO es.contributions")){assert.equal(p[4],day);return {rows:[{id:9}]};}
+ });
+ assert.deepEqual(await write(c,teacher,"finance/add",{period_id:1,student_id:5,amount:"1000",date:day}),{id:9});
 });
