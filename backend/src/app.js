@@ -28,7 +28,12 @@ import auditoriaRoutes from "./modules/iglesia/ministerio-infantil/ecv/routes/au
 import { errorMiddleware } from "./middlewares/error.middleware.js";
 import auditoriaMiddleware from "./middlewares/auditoria.middleware.js";
 
+import escuelaSabaticaRoutes from "../escuela-sabatica/router.mjs";
+
 const app = express();
+
+// Módulo autónomo: una base y sesión separadas.
+app.use("/escuela-sabatica/api", escuelaSabaticaRoutes);
 
 if (process.env.NODE_ENV === "production") {
   app.set("trust proxy", 1);
