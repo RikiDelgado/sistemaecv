@@ -34,3 +34,12 @@ git diff --check
 Verificar el diff, que solo esté la adición de ES y la línea de montaje en app.js. Hacer Pull Request, esperar checks. Tras desplegar ambos servicios existentes, verificar que ECV y NEXOR sigan disponibles y que /escuela-sabatica/login funcione. La integración está preparada para la arquitectura conocida; se debe validar contra la versión actual del repositorio del cliente.
 
 Para trabajo local, agregar ES_DATABASE_URL y ES_DATABASE_NAME=escuela_sabatica a las variables locales del backend y ES_APP_ORIGIN=http://localhost:3000 si el frontend usa 3000. Usar la URL local de API que ya tiene ECV. No conectar el entorno local a la base productiva para pruebas.
+
+
+## Actualización: registros extraordinarios y contraseñas
+
+- Ejecutar `node backend/escuela-sabatica/scripts/init.mjs` con las variables ES_DATABASE_URL y ES_DATABASE_NAME de la base correcta antes de desplegar el nuevo código. El script aplica 002 en una transacción y registra su huella; conserva el SQL 001 y las cuentas vigentes.
+- Se admite asistencia y aportes cualquier día no futuro dentro del trimestre correspondiente. Las lecciones programadas siguen los sábados. Varias tomas de la misma fecha cuentan como una en reportes.
+- Se preparan los cuatro trimestres del año actual además de 2027 (si el actual es diferente y válido). Seleccionar el trimestre que contiene la fecha.
+- Política de contraseña: entre 8 y 128 caracteres; se recomienda usar 12 o más y claves únicas. Las contraseñas existentes siguen funcionando.
+- Para demostraciones previas a 2027, usar el período del año actual y estudiantes ficticios claramente marcados. Los registros de prueba se conservan por auditoría; se pueden dar de baja alumnos y anular aportes desde administración.

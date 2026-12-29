@@ -154,7 +154,7 @@ export async function read(c,u,path,q){
    const r=await report(c,u,q.get("period"),q.get("class"));
    if(path==="report")return r;
    await audit(c,u,"exportar_csv","trimestre",r.period.id);
-   const rows=[["Trimestre","Año","Alumno","Clase actual","Activo","Sábados registrados","Asistencia","Ausencias","Tardanzas","Lección","Versículo","Aportes ARS","Costo ARS","Pendiente ARS"],
+   const rows=[["Trimestre","Año","Alumno","Clase actual","Activo","Fechas registradas","Asistencia","Ausencias","Tardanzas","Lección","Versículo","Aportes ARS","Costo ARS","Pendiente ARS"],
     ...r.rows.map(s=>[r.period.quarter,r.period.year,s.name,s.class_name,s.active?"Sí":"No",s.recorded,s.attended,s.absent,s.late,s.studied,s.verse,s.paid,r.period.lesson_price??"",r.period.lesson_price===null?"":pesos(remaining(r.period.lesson_price,s.paid))])];
    return {csv:csvRows(rows),filename:"escuela-sabatica-"+r.period.year+"-T"+r.period.quarter+".csv"};
  }
@@ -264,7 +264,6 @@ export async function write(c,u,path,b){
  if(path==="meeting/create"){
    const cid=classId(b.class_id);classAllowed(u,cid);
    const date=isoDate(b.date),label=str(b.label,60,"Nombre de la toma");
-   if(!saturday(date))fail("La toma debe corresponder a un sábado.");
    if(date>localToday())fail("No se puede registrar asistencia futura.");
    const p=need(await one(c,"SELECT id FROM es.periods WHERE $1::date BETWEEN starts_on AND ends_on",[date]),"No existe un trimestre para esa fecha.");
    const m=await one(c,"INSERT INTO es.meetings(class_id,period_id,date,label,created_by) VALUES($1,$2,$3,$4,$5) RETURNING id,class_id,date::text AS date",[cid,p.id,date,label,u.id]);
