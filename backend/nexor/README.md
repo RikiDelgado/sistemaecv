@@ -1,73 +1,54 @@
-# NEXOR — Tienda independiente
+# NEXOR — Catálogo y gestión de ventas
 
-Next.js (App Router, React, JavaScript), PostgreSQL y API server-side. Compatible con Vercel y PostgreSQL en Render. No modifica sistema-iglesia.
+NEXOR forma parte de la plataforma `sistema-iglesia`. Next.js App Router, React y PostgreSQL, sin un nuevo proyecto ni una nueva instancia de base de datos.
 
-## 1. Primer arranque en Windows (PowerShell)
+## Arquitectura y accesos
 
-Descomprimí este proyecto en una carpeta propia, por ejemplo `C:\\Proyectos\\nexor-shop`. Abrila con VS Code y ejecutá:
+- Tienda: https://sistemaecv.onrender.com/nexor
+- Administración: https://sistemaecv.onrender.com/nexor/admin
+- Render ejecuta el servicio existente y monta NEXOR mediante el puente de Express en `backend/src/modules/nexor/bridge.js`.
+- Base dedicada `nexor`, usuario `nexor_app`, en el servidor PostgreSQL existente. No se utilizan las tablas de ECV o Escuela Sabática.
+- Las variables existentes NEXOR_DATABASE_URL (TLS verify-full), NEXOR_ADMIN_PASSWORD, NEXOR_SESSION_SECRET, NEXOR_SHOP_WHATSAPP y NEXOR_ENABLED permanecen en Render, privadas. No poner secretos en Git ni en variables NEXT_PUBLIC_.
 
-```powershell
-npm install
-Copy-Item .env.example .env.local
-node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
-```
+## Actualización 2: migración y despliegue
 
-En Render, creá una **base PostgreSQL nueva** para NEXOR, separada de la iglesia. Usá la External Database URL para DATABASE_URL en .env.local y en Vercel; conservá sus parámetros TLS. Si Render requiere sslmode=require, agregalo correctamente. No compartas la contraseña ni la URL en el chat o en el repositorio.
+1. Revisar las modificaciones, ejecutar `node --test backend/nexor/tests/*.test.mjs` desde la raíz y `npm --prefix backend/nexor run build`.
+2. Tener disponible un respaldo reciente y verificable de la base NEXOR.
+3. Ejecutar `node backend/nexor/scripts/migrate.mjs` desde la raíz con NEXOR_DATABASE_URL configurada temporalmente en la sesión de terminal. La URL debe apuntar a `nexor`, con usuario `nexor_app` y `sslmode=verify-full`. El script comprueba también la base y usuario efectivos. Migra en una transacción, con bloqueo y registro de huella. No ejecuta el inicializador de inventario.
+4. Si la migración falla, detener el despliegue y revisar el error. No eliminar tablas ni ejecutar `db:init` en producción. En caso de éxito, subir la rama y fusionar el PR.
+5. Revisar el deploy en Render. Comprobar tienda y ADMIN. El primer login con la contraseña existente la registra como hash con salt. Desde entonces, el hash de la base determina la contraseña válida. Los tokens previos se invalidan; cerrar sesión y volver a entrar después del cambio.
 
-Abrí .env.local solo en tu equipo. Configurá:
-- DATABASE_URL: URL externa de la base NEXOR.
-- ADMIN_PASSWORD: una contraseña fuerte de al menos 12 caracteres, exclusiva de la tienda.
-- SESSION_SECRET: la cadena aleatoria de 96 caracteres que generaste.
-- SHOP_WHATSAPP: número comercial sin + ni espacios (ya figura en .env.example).
+La migración añade colección/categoría/precio mayorista, talles KIDS, credencial administrativa y pedidos; no cambia el stock, fotos o precios anteriores. No asigna precios mayoristas: se configuran manualmente. La imagen por color ya existente se conserva.
 
-```powershell
-npm run db:init
-npm test
-npm run dev
-```
+## Operación diaria
 
-Abrí http://localhost:3000 (tienda) y http://localhost:3000/admin (administrador). El inicializador crea tablas y carga inventario, fotos y precio si no existen; repetirlo no sobreescribe cantidades, precios o fotos ya editados. Revisá la exactitud de los mockups antes de compartir la tienda.
+### Catálogo y stock
 
-## 2. GitHub
+En Inventario y fotos, crear un producto (inicialmente oculto), seleccionar NEXOR o NEXOR KIDS, categoría, nombre y precio particular opcional. Agregar cada color y talle con su cantidad. Subir una imagen por color desde el equipo o teléfono y publicar cuando el catálogo esté listo. Las fotos JPG, PNG y WebP admiten hasta 3 MB; el navegador intenta reducir automáticamente imágenes grandes compatibles. Las imágenes nuevas siguen guardándose en PostgreSQL. A futuro, evaluar almacenamiento de objetos y retención de datos según el volumen real.
 
-Creá un repositorio **privado**, vacío, llamado nexor-shop bajo tu cuenta. En la carpeta del proyecto:
+Para cambiar stock, guardar la cantidad real de cada variante. Se exige que el valor previo coincida con el de la base; si hubo una venta simultánea, actualizar el inventario antes de repetir. El catálogo público muestra solo disponibilidad, nunca las cantidades exactas. Si un color no tiene foto, no aparece públicamente. No es necesario borrar productos agotados; se pueden ocultar.
 
-```powershell
-git init
-git add .
-git status
-git commit -m "feat: catálogo NEXOR, carrito y administración"
-git branch -M main
-git remote add origin https://github.com/TU-USUARIO/nexor-shop.git
-git push -u origin main
-```
+### Mayorista
 
-Verificá que .env.local y data/inventario.json no aparezcan en git status. Ambos se omiten mediante .gitignore para proteger credenciales y stock inicial. Conservá el inventario JSON localmente para restaurar o inicializar en un entorno nuevo. Las imágenes de producto sí se versionan. No subas información personal ni secretos.
+Se define un precio unitario mayorista por producto; vacío desactiva las curvas. Cada curva contiene una unidad de cada talle, para el mismo modelo y color. Adultos: S, M, L, XL, XXL (mostrados como 1, 2, 3, 4, 5 respectivamente; validar equivalencia real del proveedor). KIDS: 4, 6, 8, 10, 12, 14 y 16. Una curva solo aparece si están disponibles todos sus talles, con foto y precio configurado. El precio de la curva es precio mayorista unitario × 5 o × 7. Los productos pueden tener precio minorista y mayorista diferentes. Sin mínimo adicional de curvas, ni combinación de colores dentro de una curva.
 
-## 3. Vercel
+### Pedidos, WhatsApp y ventas
 
-- New Project → Importá nexor-shop (no el repo de iglesia).
-- Seleccioná Next.js, raíz del proyecto por defecto. Elegí un plan que autorice el uso comercial. Revisá también los costos y vigencia de Render.
-- Configurá en Environment Variables DATABASE_URL, ADMIN_PASSWORD, SESSION_SECRET y SHOP_WHATSAPP, en los ambientes que correspondan. No pongas prefijo NEXT_PUBLIC_ en ninguna de estas variables.
-- Deploy; verificá la URL pública, /admin y el flujo de pedido con datos de prueba sin enviar un mensaje real.
-- Compartí solo la URL de la tienda. El administrador no revela stock sin autenticación.
+- Al agregar una prenda el cliente permanece en el catálogo. Puede abrir el carrito, seguir comprando y combinar unidades y curvas.
+- Al enviar, el servidor comprueba disponibilidad, calcula precios, registra una solicitud pendiente con referencia aleatoria y abre WhatsApp. El cliente debe enviar el mensaje. **Abrir WhatsApp no prueba que el mensaje haya sido enviado ni que haya pago.**
+- El carrito se vacía tras el registro correcto y se conserva la referencia en Mis pedidos del mismo navegador. No se necesita login de cliente. No hay historial compartido entre dispositivos ni recuperación después de borrar datos del navegador; el historial local conserva las últimas 30 referencias. No se guardan contactos de clientes en esta etapa.
+- El administrador ve pedidos recientes y referencias. Confirmar solo después de acordar la venta con el cliente. Al confirmar, el stock se descuenta en una sola transacción, sin negativos ni doble descuento. Si el stock cambió, la confirmación puede fallar sin descontar nada. Cancelar un pendiente no modifica inventario. No hay devolución automática de pedidos confirmados.
+- Registrar ventas presenciales desde el mismo panel para descontar stock sin pedido WhatsApp. No hay cobros automáticos, facturación o integración con WhatsApp Business.
+- Cambiar contraseña: entrar con la actual y elegir otra de 12 a 128 caracteres. La anterior deja de funcionar y se revocan todas las sesiones. Mantener la variable original en Render (el puente la exige para iniciar el proceso), pero no es una contraseña de recuperación una vez inicializado el hash.
 
-## Uso diario
+## Pruebas de aceptación antes de usar con clientes
 
-El cliente elige color y talle, agrega unidades al carrito, y abre WhatsApp con el pedido y total armado. La API verifica el stock y recalcula el precio real. El pedido no constituye una compra confirmada: no descuenta stock, no reserva ni cobra. Confirmá disponibilidad y actualizá las cantidades desde /admin al cerrar cada venta. Las cantidades exactas no están en la API pública; solo hay disponibilidad por variante.
+- Verificar que los productos históricos, sus fotos, precios y cantidades se mantengan.
+- Crear un diseño de prueba oculto, agregar un color, variante y foto. Publicar solo si se pretende mostrarlo.
+- Agregar dos productos, abrir carrito, seguir comprando. Enviar pedido de prueba sin enviar mensaje real a WhatsApp; volver y revisar carrito vacío e historial pendiente.
+- Cancelar ese pedido de demostración desde ADMIN; verificar cantidades sin modificar. Para aprobar una venta, usar un producto de prueba destinado a ello, con cantidad conocida; revisar descuento y evitar confirmación duplicada.
+- Probar una curva completa e incompleta. Revisar categorías KIDS y conjuntos.
+- Probar el cambio de contraseña y nuevo login; conservar la contraseña en un gestor seguro.
+- Comprobar que ECV y Escuela Sabática siguen disponibles; el parche solo modifica `backend/nexor`.
 
-En /admin podés:
-- Cambiar el precio general (inicial ARS 4500) y número comercial.
-- Asignar un precio particular por producto o volver al precio general.
-- Editar cantidades por cada variante existente.
-- Reemplazar/agregar fotos JPG, PNG o WebP (máximo 3 MB por archivo).
-- Mostrar u ocultar modelos. Si una variante de color aún no tiene foto, se omite de la tienda.
-
-Los 25 modelos están en el inventario de arranque. Los tres modelos sin referencia visual (Loguito NEXOR, París y Tablas Surf) quedan sin foto y ocultos al público. Cuando agregues sus fotos, activalos. Los mockups generados son una representación aproximada de las prendas, especialmente variantes no fotografiadas, Heaven, Influential y BMW. Ajustalos si detectás diferencias de estampado. Evitá declarar que las prendas tienen licencias o afiliaciones de marcas externas si no están acreditadas.
-
-## Alcance y límites
-
-- El backend es Next.js Route Handlers, usa consultas parametrizadas y cookies HttpOnly, firmadas y con expiración. No se envía el inventario privado a la página pública.
-- No hay cobro, registro de ventas ni reserva automática.
-- Las imágenes nuevas se guardan en PostgreSQL como bytea. Para crecer conviene almacenamiento de objetos, copias de seguridad y un sistema de gestión más completo.
-- En este entorno se validó la lógica de inventario y pedido con pruebas Node. Se instalaron las dependencias, se compiló correctamente Next.js y se probaron el esquema, la consulta pública y las actualizaciones en PostgreSQL local de prueba (PGlite). No se probó la conexión real a Render ni el despliegue Vercel sin acceso y credenciales. Realizá los pasos 1 a 3 antes de publicar.
+Pruebas automatizadas incluidas cubren cotizaciones, curvas, validación, hash, idempotencia de confirmación y rollback simulado. La compilación local no sustituye las pruebas reales de PostgreSQL/Render. No se usaron credenciales de producción en la preparación de esta actualización.

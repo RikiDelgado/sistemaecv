@@ -1,11 +1,17 @@
 import {db} from '../../../lib/db.mjs';
-import {parseCart,prepareOrder} from '../../../lib/core.mjs';
+import {createOrder,inTransaction} from '../../../lib/orders.mjs';
+import {createHash} from 'node:crypto';
 export const dynamic='force-dynamic';
 export async function POST(req){
- try{const {items}=await req.json();const quantities=parseCart(items);
- const {rows}=await db().query(`SELECT v.*,p.name,p.active,COALESCE(p.price,s.price)::int price,s.whatsapp,
- EXISTS(SELECT 1 FROM images i WHERE i.product_id=p.id AND i.color=v.color) has_image
- FROM variants v JOIN products p ON p.id=v.product_id CROSS JOIN settings s WHERE v.sku=ANY($1::text[])`,[[...quantities.keys()]]);
- return Response.json(prepareOrder(rows,quantities,rows[0]?.whatsapp||''));
- }catch(e){return Response.json({error:e.code?'No se pudo verificar el pedido.':e.message},{status:400})}
+ try{
+  const {items,requestKey}=await req.json();
+  if(typeof requestKey!=='string')throw Error('Falta el identificador de solicitud.');
+  const pool=db(),fingerprint=createHash('sha256').update(req.headers.get('x-real-ip')||'unknown').digest('hex');
+  await pool.query("DELETE FROM nexor_checkout_attempts WHERE since < now()-interval '1 day'");
+  const {rows:[rate]}=await pool.query(`INSERT INTO nexor_checkout_attempts(fingerprint,attempts) VALUES($1,1)
+ ON CONFLICT(fingerprint) DO UPDATE SET attempts=CASE WHEN nexor_checkout_attempts.since<now()-interval '1 hour' THEN 1 ELSE nexor_checkout_attempts.attempts+1 END,
+ since=CASE WHEN nexor_checkout_attempts.since<now()-interval '1 hour' THEN now() ELSE nexor_checkout_attempts.since END RETURNING attempts`,[fingerprint]);
+  if(rate.attempts>40)return Response.json({error:'Demasiadas solicitudes. Intentá más tarde.'},{status:429});
+  return Response.json(await inTransaction(pool,c=>createOrder(c,items,{requestKey})));
+ }catch(e){return Response.json({error:e.code?'No se pudo guardar el pedido.':e.message},{status:400})}
 }
